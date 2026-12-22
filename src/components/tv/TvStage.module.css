@@ -1,0 +1,276 @@
+/* One --u is one pixel of the 1920x1080 design, so 720p, 1080p and 4K share
+   the same layout. Row sizes mirror TV_LAYOUT in lib/tv/tv-menu-pages.ts. */
+.screen {
+  --u: min(100vw / 1920, 100vh / 1080);
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #14382d;
+  cursor: none;
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: calc(var(--u) * 320) 1fr;
+  width: calc(var(--u) * 1920);
+  height: calc(var(--u) * 1080);
+  overflow: hidden;
+  background: #f6f0e2;
+  color: #17352b;
+  font-family: var(--font-inter), sans-serif;
+  line-height: 1.2;
+}
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(var(--u) * 48) calc(var(--u) * 24);
+  border-right: calc(var(--u) * 6) solid #c9a24a;
+  background: #14382d;
+  color: #fff;
+  text-align: center;
+}
+
+.logo {
+  width: calc(var(--u) * 150);
+  height: calc(var(--u) * 150);
+  margin: 0 auto calc(var(--u) * 20);
+  border-radius: calc(var(--u) * 20);
+  object-fit: contain;
+}
+
+.brandName {
+  font-size: calc(var(--u) * 48);
+  line-height: 1.05;
+}
+
+.tagline {
+  margin-top: calc(var(--u) * 14);
+  color: #e4c16f;
+  font-size: calc(var(--u) * 22);
+  white-space: nowrap;
+}
+
+.qr img {
+  margin: 0 auto;
+  width: calc(var(--u) * 236);
+  height: calc(var(--u) * 236);
+  border-radius: calc(var(--u) * 12);
+}
+
+.qr p {
+  margin-top: calc(var(--u) * 16);
+  color: #e4c16f;
+  font-size: calc(var(--u) * 24);
+  font-weight: 700;
+}
+
+.allergens {
+  font-size: calc(var(--u) * 22);
+  line-height: 1.35;
+}
+
+.dots {
+  display: flex;
+  justify-content: center;
+  gap: calc(var(--u) * 12);
+  margin-top: calc(var(--u) * 28);
+}
+
+.dots span {
+  width: calc(var(--u) * 12);
+  height: calc(var(--u) * 12);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.dots span[data-active="true"] {
+  background: #e4c16f;
+}
+
+.content {
+  min-width: 0;
+  padding: calc(var(--u) * 44) calc(var(--u) * 56);
+}
+
+.page {
+  height: calc(var(--u) * 992);
+  animation: tvPageIn 600ms ease-out;
+}
+
+@keyframes tvPageIn {
+  from {
+    opacity: 0;
+  }
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(var(--u) * 64);
+}
+
+.column {
+  min-width: 0;
+}
+
+.block + .block {
+  margin-top: calc(var(--u) * 36);
+}
+
+.heading {
+  height: calc(var(--u) * 76);
+  margin-bottom: calc(var(--u) * 12);
+  border-bottom: calc(var(--u) * 4) solid #c9a24a;
+  color: #14382d;
+  font-size: calc(var(--u) * 54);
+  line-height: calc(var(--u) * 64);
+  white-space: nowrap;
+}
+
+.continued {
+  margin-left: calc(var(--u) * 16);
+  color: #8a5f12;
+  font-family: var(--font-inter), sans-serif;
+  font-size: calc(var(--u) * 24);
+  font-weight: 600;
+}
+
+.note {
+  height: calc(var(--u) * 36);
+  overflow: hidden;
+  color: #50645b;
+  font-size: calc(var(--u) * 26);
+  line-height: calc(var(--u) * 34);
+  white-space: nowrap;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: calc(var(--u) * 24);
+  padding: calc(var(--u) * (9 + var(--spread) / 2)) 0;
+  /* A shadow, not a border, so the rule adds no height. */
+  box-shadow: 0 calc(var(--u) * 1.5) 0 #ded3bd;
+}
+
+.rowText {
+  min-width: 0;
+}
+
+.name {
+  font-size: calc(var(--u) * 34);
+  font-weight: 700;
+  line-height: calc(var(--u) * 42);
+}
+
+.description {
+  color: #50645b;
+  font-size: calc(var(--u) * 24);
+  line-height: calc(var(--u) * 30);
+}
+
+.rowText .name,
+.rowText .description {
+  display: block;
+}
+
+.price {
+  flex-shrink: 0;
+  color: #8a5f12;
+  font-size: calc(var(--u) * 36);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  line-height: calc(var(--u) * 42);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.table th {
+  width: calc(var(--u) * 186);
+  height: calc(var(--u) * 40);
+  padding: 0;
+  color: #14382d;
+  font-size: calc(var(--u) * 28);
+  line-height: calc(var(--u) * 36);
+  text-align: right;
+}
+
+.table th:first-child {
+  width: auto;
+}
+
+.table th:last-child {
+  width: calc(var(--u) * 202);
+}
+
+.table td {
+  padding: calc(var(--u) * (8 + var(--spread) / 2)) 0;
+  vertical-align: top;
+}
+
+.table tbody tr:nth-child(odd) {
+  background: #ebe2cc;
+}
+
+.table th:first-child,
+.table td:first-child {
+  padding-left: calc(var(--u) * 16);
+}
+
+.table th:last-child,
+.table td:last-child {
+  padding-right: calc(var(--u) * 16);
+}
+
+.tableText .description {
+  margin-left: calc(var(--u) * 18);
+  /* A smaller font with the same line height would stretch the row. */
+  line-height: 1;
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  text-align: center;
+}
+
+.message h2 {
+  color: #14382d;
+  font-size: calc(var(--u) * 84);
+}
+
+.message p {
+  max-width: calc(var(--u) * 1000);
+  margin-top: calc(var(--u) * 28);
+  color: #50645b;
+  font-size: calc(var(--u) * 38);
+}
+
+.notice {
+  position: absolute;
+  right: calc(var(--u) * 24);
+  bottom: calc(var(--u) * 6);
+  padding: calc(var(--u) * 4) calc(var(--u) * 16);
+  border-radius: calc(var(--u) * 8);
+  background: #8a5f12;
+  color: #fff;
+  font-size: calc(var(--u) * 20);
+  font-weight: 600;
+}

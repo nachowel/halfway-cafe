@@ -25,6 +25,11 @@ export default function AppChrome({
     pathname !== "/contact" &&
     !pathname.startsWith("/contact/");
 
+  // Full-screen display: no site chrome.
+  if (pathname === "/tv") {
+    return <>{children}</>;
+  }
+
   if (isAdminRoute) {
     return <main className="overflow-x-hidden">{children}</main>;
   }
