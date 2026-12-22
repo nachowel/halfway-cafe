@@ -10,6 +10,7 @@ import {
   moveTvCategory,
   normalizeTvConfig,
   parseTvConfig,
+  resetTvDesign,
   tvConfigKey,
 } from "./tv-config.ts";
 
@@ -42,6 +43,13 @@ test("valid settings are kept and unsafe values are corrected", () => {
         showDescriptions: "no",
         animate: false,
         photoSeconds: 0,
+        nameColor: "cream",
+        priceColor: "red",
+        columns: 5,
+        columnWidths: [120, "wide", 900],
+        textSizes: { heading: 10, name: 115, price: Number.NaN },
+        photoSize: 500,
+        photoSide: "top",
         media: [{ publicId: "other/file" }],
         unknown: true,
       },
@@ -54,8 +62,40 @@ test("valid settings are kept and unsafe values are corrected", () => {
       showLogo: false,
       animate: false,
       photoSeconds: 3,
+      nameColor: "cream",
+      columnWidths: [120, 100, 130, 100],
+      textSizes: { heading: 80, name: 115, description: 100, price: 100 },
+      photoSize: 130,
     },
   );
+});
+
+test("the recommended design keeps the products and images of that TV", () => {
+  const content = {
+    categorySlugs: ["drinks"],
+    itemOrder: ["tea"],
+    hiddenItemIds: ["cola"],
+    media: [
+      {
+        publicId: "halfway-cafe/tv/steam",
+        version: 1,
+        format: "gif",
+        animated: true,
+        label: "",
+        target: "item:tea",
+      } as const,
+    ],
+  };
+  const changed = {
+    ...defaultTvConfig("3"),
+    ...content,
+    template: "black",
+    columns: 4,
+    photoSize: 130,
+    showLogo: false,
+  } as const;
+  const reset = resetTvDesign({ ...changed, columnWidths: [80, 130, 100, 100] }, "3");
+  assert.deepEqual(reset, { ...defaultTvConfig("3"), ...content });
 });
 
 test("settings survive being stored and read back", () => {

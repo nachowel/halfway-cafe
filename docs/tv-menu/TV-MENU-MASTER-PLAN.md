@@ -7,7 +7,8 @@ Son güncelleme: 22 Aralık 2026
 | TV-01 Analiz ve plan | Onaylandı |
 | TV-02 Temel yayın | Tamamlandı. Sayfalama ve rotasyonu TV-03'te kaldırıldı |
 | TV-03 Üç ekranlı sabit menü ve yönetim paneli | Tasarım yönü onaylandı |
-| TV-04 Hareketli görseller ve son tasarım | Yerelde hazır. Gerçek Cloudinary denemesi için onay bekleniyor |
+| TV-04 Hareketli görseller ve son tasarım | Yerelde hazır |
+| TV-04B Admin kontrolleri ve gerçek Cloudinary denemesi | Admin kontrolleri yerelde hazır. Deneme onaylandı, ancak yapılamadı: `.env.local` içindeki Cloudinary anahtarları boş |
 | TV-05 Gerçek cihaz ve yayına hazırlık | Başlamadı |
 
 Bölüm 1–4, TV-01 sırasındaki durumu anlatır. Aşağıdaki kesin gereksinimlerle çelişen her ifadede bu gereksinimler geçerlidir.
@@ -32,7 +33,7 @@ Bölüm 1–4, TV-01 sırasındaki durumu anlatır. Aşağıdaki kesin gereksini
 - **Her TV'nin ayarı `site_settings` tablosunda ayrı bir JSON satırıdır.** Satır yokken TV varsayılan dağılımla çalışır.
 - **Cami TV App'ten mantık alınır, bileşenler kopyalanmaz.** En değerli parçalar slayt sayacı, bozuk görselden kurtarma ve ekran ölçekleme mantığıdır. Üç davranış bilerek değiştirilir (bölüm 3).
 - **Yayın cihazı kararı verildi:** Android / Google TV üzerinde Fully Kiosk Browser (bölüm 5.8).
-- **Bekleyen onaylar:** gerçek Cloudinary yüklemesi, gerçek kaydetme ve televizyon denemesi (bölüm 10).
+- **Bekleyenler:** Cloudinary anahtarları (tek GIF denemesi onaylandı), gerçek kaydetme ve televizyon denemesi onayı (bölüm 10).
 
 ## 1. Projelerin mevcut durumu
 
@@ -150,10 +151,17 @@ interface TvConfig {
   itemOrder: string[];          // yalnızca TV'ye özel ürün sırası
   hiddenItemIds: string[];
   template: "charcoal" | "green" | "black";
-  accent: "gold" | "orange" | "green";
+  accent: "gold" | "orange" | "green";       // başlık rengi, "green" turkuazdır
+  nameColor: "white" | "cream";
+  priceColor: "gold" | "yellow" | "white";
+  columns: 2 | 3 | 4 | null;    // null: en büyük yazıyı veren sayı seçilir
+  columnWidths: number[];       // kolonların göreli genişliği, 80-130
+  textSizes: { heading: number; name: number; description: number; price: number }; // 80-130
+  photoSize: number;            // 80-130
+  photoSide: "right" | "left";  // başlık yanındaki fotoğrafın tarafı
   showLogo: boolean;
   showDescriptions: boolean;
-  showPhotoCards: boolean;      // ilk kategorinin ilk 7 ürünü fotoğraflı kart olur
+  showPhotoCards: boolean;      // set kahvaltılar, yoksa ilk 7 ürün fotoğraflı kart olur
   splitDrinks: boolean;         // içecekler Hot Drinks ve Cold Drinks olarak ayrılır
   media: TvMedia[];             // bu TV'ye yüklenen görseller ve atandıkları yer
   animate: boolean;             // kapalıyken yalnızca ilk kare gösterilir
@@ -188,19 +196,21 @@ Başlangıç dağılımı:
 ```text
 TV 1 (85 inç)                              TV 2 ve TV 3 (43 inç)
 ┌ logo, ad ─────────── alerjen notu ┐      ┌ logo, ad ───── alerjen notu ┐
-│ Set 1 │ Set 2 │ ... │ Set 7  kart │      │ BAŞLIK  [foto]│ BAŞLIK [foto]│
+│ SET BREAKFASTS  Set 1 ... Set 7   │      │ BAŞLIK  [foto]│ BAŞLIK [foto]│
 ├────────┬────────┬────────┬────────┤      │ ürün ... fiyat│ ürün ... fiyat│
 │ BAŞLIK │ BAŞLIK │ BAŞLIK │ BAŞLIK │      │ ürün ... fiyat│ ürün ... fiyat│
 │ ürünler│ ürünler│ ürünler│ ürünler│      │ ...           │ foto şeridi  │
 └────────┴────────┴────────┴────────┘      └───────────────┴──────────────┘
 ```
 
-- **Yerleşim:** kategoriler bölünmeden 2–4 eşit kolona dizilir. Sığan en büyük yazı seçilir, eşitlikte en az boşluk bırakan kolon sayısı kullanılır. Bu nedenle yazı boyutu ayarı yoktur.
-- **Yazı boyutu:** ürün adları 1080p tasarımda TV 1'de 24, TV 2'de 39, TV 3'te 42 px'tir. Bu, gerçek ekranlarda yaklaşık 2,4 cm, 1,9 cm ve 2,1 cm yazı boyutu eder. Alt sınır TV 1'de 22, diğerlerinde 28 px'tir.
+- **Yerleşim:** kategoriler bölünmeden 2–4 kolona dizilir. Sığan en büyük yazı seçilir, eşitlikte en az boşluk bırakan kolon sayısı kullanılır. Admin kolon sayısını ve genişliklerini kendisi de seçebilir. Yazı boyutu ayarları görelidir: yazı her zaman ekranı doldurur, bir bölüm büyüyünce diğerleri biraz küçülebilir.
+- **Yazı boyutu:** ürün adları 1080p tasarımda TV 1'de 22, TV 2'de 39, TV 3'te 42 px'tir. Bu, gerçek ekranlarda yaklaşık 2,2 cm, 1,9 cm ve 2,1 cm yazı boyutu eder. Set Breakfasts başlığı TV 1'deki adları 24'ten 22 px'e indirdi. Alt sınır TV 1'de 20 (yaklaşık 2,0 cm), diğerlerinde 28 px'tir (yaklaşık 1,4 cm). Böylece TV 1'e yeni ürün eklemek için pay kalır.
 - **Sığmayan kategori** panoya konmaz, admin paneli adını söyler ve kaydetmeyi engeller. Kayıttan sonra menü büyürse geri kalan pano yayında kalır.
 - **Fotoğraflar:** başlık yanında küçük bir fotoğraf, metnin altında yer kalırsa üçlü bir şerit bulunur. Fotoğraflar ekranın yaklaşık %8–9'unu kaplar. Her alan kendi zamanlayıcısıyla en fazla üç fotoğrafı yumuşak geçişle değiştirir. Stok fotoğraflar kullanılmaz.
+- **Set Breakfasts:** set kahvaltılar ortak başlık altında "Set 1"–"Set 7" kısa adlarıyla gösterilir. Başlığın yanındaki "All set breakfasts include tea or coffee and 2 toast or bread." cümlesi, sitenin mobil kahvaltı sayfasında zaten yayında olan bilgidir. İki yer de `src/lib/menu-notes.ts` dosyasındaki aynı metni kullanır.
 - **Sandviçler** tek satırda Roll, Sandwich ve Baguette sütunlarıyla gösterilir.
-- **Renkler:** önerilen ve varsayılan görünüm antrasit zemin, turkuaz-yeşil başlık, beyaz ürün adı ve altın sarısı fiyattır. Diğer zeminler (koyu yeşil, siyah) ve başlık renkleri (altın, turuncu) seçilebilir.
+- **Renkler:** önerilen ve varsayılan görünüm antrasit zemin, turkuaz-yeşil başlık, beyaz ürün adı ve altın sarısı fiyattır. Diğer zeminler (koyu yeşil, siyah), başlık (altın, turuncu), ürün adı (krem) ve fiyat (açık sarı, beyaz) renkleri seçilebilir. Bütün birleşimlerde kontrast en az 4,5:1'dir.
+- **Admin önizlemesi:** tek TV büyütülebilir veya üç TV 85:43 gerçek oranıyla birlikte görülebilir. "Use the recommended design on this TV" düğmesi tasarımı varsayılana döndürür; kategoriler, ürünler ve yüklenen görseller kalır.
 - **İçecekler:** tek "Drinks" kategorisi TV'de Hot Drinks ve Cold Drinks başlıklarıyla gösterilir. Ayrım ürün adındaki kelimelere göre yapılır (tea, coffee, latte, hot ve benzeri; "iced" soğuk sayılır). Tanınmayan yeni bir içecek soğuk listede görünür. Veritabanı kategorisi değişmez ve ayar kapatılabilir.
 - **Kısa adlar:** başlığın zaten söylediği kelime tekrarlanmaz, duvardaki menüde olduğu gibi ("Sandwiches" altında "Egg Sandwich" yerine "Egg"). Veritabanındaki ad değişmez.
 - **Açıklamalar:** bütün ürünlerde aynı olan açıklama başlığın altında bir kez yazılır. Yalnızca adı tekrar eden açıklama gösterilmez. TV 3'te açıklamalar kapalıdır, çünkü genel ifadelerdir ("Cold canned drink.").
@@ -229,7 +239,18 @@ Yükleme tek başına yayını değiştirmez. Görsel önce önizlemede görün�
 
 **Yarım görsel sorunu.** Sebebi doğrulandı: fotoğraf dosyası tamamen inmeden beyaz zeminli çerçeveye konuyordu ve satır satır çiziliyordu. Şimdi görsel arka planda tamamen indirilip çözülür, ancak ondan sonra eskisinin üzerine yumuşakça gelir. İlk görsel hazır olana kadar çerçeve görünmez. Açılmayan görselde mevcut görsel kalır ve bir dakika sonra yeniden denenir.
 
-**Set Breakfast 5.** Doğru fotoğraf kafenin depolamasında bulundu (`set breakfast/set5.png`: yumurta, bacon, sosis, fasulye, hash brown). Veritabanı yanlışlıkla `set1.png` dosyasını gösteriyor. TV doğru fotoğrafı kullanır. Site ve QR menü için admin panelinden düzeltilmesi gerekir. Düzeltilince TV'deki özel kural kendiliğinden devre dışı kalır.
+**Önerilen biçim: Animated WebP.** Aynı animasyon (480×321, 40 kare, 4 saniye) kayıpsız kaynağıyla karşılaştırıldı:
+
+| Dosya | Boyut | Kare | Kalite (PSNR, yüksek daha iyi) |
+|---|---|---|---|
+| GIF, 128 renk (deneme dosyası) | 2.905 KB | 40 | 28,1 dB |
+| GIF, 256 renk, kare başına palet | 2.749 KB | 40 | 34,9 dB |
+| Animated WebP, kalite 80 | 607 KB | 40 | 36,3 dB |
+| Animated WebP, kalite 90 | 958 KB | 40 | 39,1 dB |
+
+WebP en iyi GIF'in yaklaşık %22'si boyutunda ve daha nettir. Admin paneli WebP önerir, GIF desteklenmeye devam eder. Yüklenen GIF'ler TV'ye zaten WebP olarak gönderilir. Kullanılacak TV'lerdeki WebView'ün oynatması TV-05'te doğrulanır.
+
+**Set Breakfast 5.** Veritabanı bu ürün için yanlışlıkla `set1.png` dosyasını gösteriyor. Doğru fotoğraf kafenin depolamasında duruyor (`set breakfast/set5.png`). Kodda bu ürüne özel kural yoktur. Genel kural şudur: önceki bir kartta kullanılan fotoğraf ikinci kez gösterilmez. Bu nedenle Set 5, Media bölümünden görsel eklenene veya ürünün fotoğrafı menü panelinden düzeltilene kadar fotoğrafsız görünür. Panel fotoğrafsız kartları adıyla bildirir.
 
 ### 5.6 Kesinti ve sürüm yönetimi
 
@@ -306,7 +327,11 @@ Her faz sonunda durulur ve onay beklenir. Push ve deployment yapılmaz.
 - Her TV için ayrı görsel yükleme, atama, değiştirme, kaldırma, süre ve hareket ayarı.
 - Yarım yüklenen görsel sorununun giderilmesi, Set Breakfast 5 fotoğrafı.
 - **Kabul:** animasyonlar yalnızca kendi alanlarında oynar, bozuk görsel yayını durdurmaz, menü kıpırdamaz.
-- **Kalan:** onaydan sonra gerçek Cloudinary hesabında tek dosyayla deneme.
+
+### TV-04B: Admin kontrolleri ve gerçek Cloudinary denemesi
+- Eklenenler: kolon sayısı ve genişlikleri, dört yazı boyutu, ürün adı ve fiyat rengi, fotoğraf boyutu ve tarafı, üç TV'nin birlikte önizlemesi, önerilen tasarıma dönüş, Set Breakfasts başlığı.
+- Zaten vardı, değiştirilmedi: TV'ye göre kategori ve ürün dağılımı, sıralama, açıklama, logo ve hareket ayarları, görsel süresi, GIF ve WebP yükleme, tek TV önizlemesi.
+- **Kalan:** Cloudinary anahtarları `.env.local` dosyasına girildikten sonra `halfway-cafe/tv` klasörüne tek GIF yüklenir ve 40 karenin tamamının korunduğu doğrulanır.
 
 ### TV-05: Gerçek cihaz ve yayına hazırlık
 - Üç gerçek TV'de, müşterinin durduğu yerden okunabilirlik, bellek ve uzun süreli çalışma kontrolü.
@@ -378,6 +403,14 @@ TV-04 kontrolleri, kafenin kendi fotoğraflarından yapılan deneme animasyonlar
 | Bozuk veya geciken yeni görsel | Hazır olana kadar mevcut görsel kaldı |
 | Üç ekran × üç şablon × açıklamalı ve açıklamasız | Taşma yok, ürün toplamı 108 |
 
+| TV-04B kontrolü | Sonuç |
+|---|---|
+| Üç TV'de kolon seçenekleri ve %80–130 yazı ve fotoğraf boyutları, 36 birleşim | Taşma ve kesilen yazı yok. Sığmayan 5 uç birleşimde panel uyardı ve kaydetmeyi engelledi |
+| Başlık, ürün adı, fiyat rengi, fotoğraf tarafı, önerilen tasarıma dönüş | Önizlemede hemen uygulanıyor |
+| Üç TV birlikte | 85:43 oranı doğru, 108 ürün. Telefonda da ekrana sığıyor |
+| TV-04 yükleme ve yayın kontrolleri | Yeni derlemede yeniden geçti |
+| Gerçek Cloudinary yüklemesi | **Yapılmadı**, anahtarlar boş |
+
 ### Duvardaki menü ile veritabanı arasındaki farklar
 
 Karşılaştırma, işletme sahibinin gönderdiği menü fotoğraflarından yapıldı. Hiçbir ürün veya fiyat eklenmedi ya da değiştirilmedi.
@@ -406,7 +439,7 @@ Karşılaştırma, işletme sahibinin gönderdiği menü fotoğraflarından yap�
 
 | Karar | Ne zaman gerekli |
 |---|---|
-| Gerçek Cloudinary hesabına tek deneme dosyası yükleme | Şimdi |
+| Cloudinary anahtarlarının `.env.local` dosyasına girilmesi (tek GIF denemesi onaylandı) | Şimdi |
 | Güncel fiyatlar ve eksik ürünler | TV'ler yayına alınmadan önce |
 | Set Breakfast 5 fotoğrafının admin panelinden düzeltilmesi (site ve QR menü için) | Uygun olduğunda |
 | Gerçek veritabanında bir kaydetme denemesi | Cloudinary denemesiyle birlikte |

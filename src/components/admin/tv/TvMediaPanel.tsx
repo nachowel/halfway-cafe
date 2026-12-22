@@ -118,6 +118,7 @@ export default function TvMediaPanel({
   const firstTarget = areas[0] ? categoryTarget(areas[0].slug) : "";
   const target = chosenTarget || firstTarget;
   const showing = new Set(getBoardPhotos(board));
+  const withoutPhoto = (board?.cards ?? []).filter((card) => !card.photo);
 
   async function upload(file: File, uploadTarget: string, replacedId: string | null) {
     setUploading(file.name);
@@ -138,9 +139,15 @@ export default function TvMediaPanel({
 
   return (
     <div className="space-y-4">
+      {withoutPhoto.length > 0 ? (
+        <p className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-neutral-900">
+          Cards without a photo: <strong>{withoutPhoto.map((card) => card.name).join(", ")}</strong>.
+          The website has none, or uses one that belongs to another card. Add it below.
+        </p>
+      ) : null}
       <Panel
         title="Add an image"
-        hint="GIF, animated WebP, JPG or PNG, up to 10 MB. Short loops about 960 × 540 work best."
+        hint="For moving images choose animated WebP: it is sharper and much smaller than a GIF. GIF, JPG and PNG work too. Up to 10 MB, about 960 × 540."
       >
         <div className="space-y-3">
           <TargetSelect
@@ -242,7 +249,7 @@ export default function TvMediaPanel({
         />
         <label className="mt-3 block border-t border-neutral-100 pt-4 text-sm font-medium text-neutral-900">
           <span className="flex justify-between gap-4">
-            Time per image <output>{config.photoSeconds} seconds</output>
+            Time per image <span>{config.photoSeconds} seconds</span>
           </span>
           <input
             type="range"

@@ -1,6 +1,6 @@
 "use client";
 
-import { Maximize2 } from "lucide-react";
+import { LayoutPanelLeft, Maximize2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { saveTvConfigs } from "@/app/admin/tv-menu/actions";
@@ -10,6 +10,7 @@ import {
   TV_SCREENS,
   TV_SCREEN_IDS,
   moveTvCategory,
+  resetTvDesign,
   type TvConfig,
   type TvConfigs,
   type TvScreenId,
@@ -18,9 +19,13 @@ import { assignTvMedia, type TvMedia, type TvMediaUrl, type TvPhotos } from "@/l
 import TvContentPanel from "./TvContentPanel";
 import TvDesignPanel from "./TvDesignPanel";
 import TvMediaPanel from "./TvMediaPanel";
-import TvPreview, { TvPreviewDialog } from "./TvPreview";
+import TvPreview, { TvPreviewDialog, TvWallDialog } from "./TvPreview";
 
 const TABS = ["Content", "Media", "Design"] as const;
+const PREVIEWS = [
+  { kind: "wall", label: "See all three TVs together", Icon: LayoutPanelLeft },
+  { kind: "tv", label: "Enlarge the preview", Icon: Maximize2 },
+] as const;
 const LEAVE_WARNING = "You have unsaved TV changes. Leave without saving?";
 
 /** Warns before a reload, a closed tab or an admin link loses the draft. */
@@ -66,7 +71,7 @@ export default function TvMenuManager({
   const [photos, setPhotos] = useState(initialPhotos);
   const [screen, setScreen] = useState<TvScreenId>("1");
   const [tab, setTab] = useState<(typeof TABS)[number]>("Content");
-  const [enlarged, setEnlarged] = useState(false);
+  const [dialog, setDialog] = useState<"tv" | "wall" | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
 
@@ -88,7 +93,7 @@ export default function TvMenuManager({
   const problem = boards.flatMap((entry) => {
     if (!entry.board) return [`TV ${entry.id} is empty.`];
     const names = entry.board.omitted.map((category) => category.name).join(", ");
-    return names ? [`TV ${entry.id} has no room for ${names}.`] : [];
+    return names ? [`TV ${entry.id} has no room for ${names}. Try smaller text or photos, other columns, or fewer products.`] : [];
   })[0];
 
   useLeaveWarning(dirty);
@@ -174,14 +179,18 @@ export default function TvMenuManager({
                 </span>
               </button>
             ))}
-            <button
-              type="button"
-              onClick={() => setEnlarged(true)}
-              aria-label="Enlarge the preview"
-              className="flex min-h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-neutral-300 bg-white text-neutral-800"
-            >
-              <Maximize2 size={18} aria-hidden="true" />
-            </button>
+            {PREVIEWS.map(({ kind, label, Icon }) => (
+              <button
+                key={kind}
+                type="button"
+                onClick={() => setDialog(kind)}
+                aria-label={label}
+                title={label}
+                className="flex min-h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-neutral-300 bg-white text-neutral-800"
+              >
+                <Icon size={18} aria-hidden="true" />
+              </button>
+            ))}
           </div>
           <div className="mx-auto max-w-3xl overflow-hidden rounded-lg shadow-md xl:max-w-none">
             <TvPreview key={screen} {...stage} />
@@ -238,7 +247,11 @@ export default function TvMenuManager({
               update={update}
             />
           ) : (
-            <TvDesignPanel config={config} update={update} />
+            <TvDesignPanel
+              config={config}
+              onReset={() => update(resetTvDesign(config, screen))}
+              update={update}
+            />
           )}
         </div>
       </div>
@@ -273,7 +286,17 @@ export default function TvMenuManager({
         </button>
       </div>
 
-      {enlarged ? <TvPreviewDialog {...stage} onClose={() => setEnlarged(false)} /> : null}
+      {dialog === "tv" ? <TvPreviewDialog {...stage} onClose={() => setDialog(null)} /> : null}
+      {dialog === "wall" ? (
+        <TvWallDialog
+          screens={boards.map((entry) => ({
+            id: entry.id,
+            inches: TV_SCREENS[entry.id].inches,
+            preview: { ...stage, board: entry.board, config: drafts[entry.id] },
+          }))}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
     </div>
   );
 }

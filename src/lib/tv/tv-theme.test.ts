@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { TV_ACCENTS, TV_TEMPLATES } from "./tv-config.ts";
+import { TV_ACCENTS, TV_NAME_COLORS, TV_PRICE_COLORS, TV_TEMPLATES } from "./tv-config.ts";
 import { getTvTheme } from "./tv-theme.ts";
 
 function luminance(hex: string) {
@@ -16,17 +16,22 @@ function contrast(left: string, right: string) {
   return (high + 0.05) / (low + 0.05);
 }
 
-test("text stays readable in every template and accent", () => {
+test("text stays readable in every colour choice", () => {
+  const choices = TV_ACCENTS.flatMap((accent) =>
+    TV_NAME_COLORS.flatMap((nameColor) =>
+      TV_PRICE_COLORS.map((priceColor) => ({ accent, nameColor, priceColor })),
+    ),
+  );
   for (const template of TV_TEMPLATES) {
-    for (const accent of TV_ACCENTS) {
-      const theme = getTvTheme({ template, accent });
+    for (const choice of choices) {
+      const theme = getTvTheme({ template, ...choice });
       const pairs = (["text", "muted", "heading", "price", "note"] as const).flatMap((key) => [
         [key, theme[key], theme.background],
         [`${key} on panel`, theme[key], theme.panel],
       ]);
       for (const [name, text, background] of pairs) {
         const ratio = contrast(text, background);
-        assert.ok(ratio >= 4.5, `${template}/${accent} ${name}: ${ratio.toFixed(2)}`);
+        assert.ok(ratio >= 4.5, `${template} ${JSON.stringify(choice)} ${name}: ${ratio.toFixed(2)}`);
       }
     }
   }

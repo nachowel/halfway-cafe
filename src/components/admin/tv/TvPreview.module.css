@@ -24,19 +24,46 @@
 }
 
 .enlarged {
+  --ratio: 16 / 9;
   position: absolute;
   top: 50%;
   left: 50%;
-  width: min(100vw, 100dvh * 16 / 9);
+  width: min(100vw, 100dvh * var(--ratio));
   transform: translate(-50%, -50%);
 }
 
 /* On an upright phone the picture turns sideways to use the whole screen. */
 @media (orientation: portrait) {
   .enlarged {
-    width: min(100dvh, 100vw * 16 / 9);
+    width: min(100dvh, 100vw * var(--ratio));
     transform: translate(-50%, -50%) rotate(90deg);
   }
+}
+
+/* 85 and 43 inch screens at one scale: the first fills the left side and the
+   other two are stacked on the right. */
+.wall {
+  --ratio: 2.1;
+  display: grid;
+  grid-template-columns: 85fr 43fr;
+  align-items: center;
+  gap: 1.5vmin 2.5vmin;
+  padding: 0 2.5vmin;
+}
+
+.wall figure {
+  margin: 0;
+}
+
+.wall figure:first-child {
+  grid-row: span 2;
+}
+
+.wall figcaption {
+  margin-top: 6px;
+  color: #d4d4d4;
+  font-size: 13px;
+  text-align: center;
 }
 
 .close {

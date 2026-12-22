@@ -33,7 +33,7 @@ function Card({ card }: { card: TvBoardCard }) {
   return (
     <li className={styles.card} data-tv-item={card.id}>
       <div className={styles.cardTop}>
-        <TvPhotoSlot photos={card.photo ? [card.photo] : []} className={styles.cardPhoto} />
+        {card.photo ? <TvPhotoSlot photos={[card.photo]} className={styles.cardPhoto} /> : null}
         <div>
           <p className={styles.cardName}>{card.name}</p>
           <p className={styles.cardPrice}>{formatQrMenuPrice(card.prices[0].value)}</p>
@@ -170,6 +170,12 @@ export default function TvStage({
           </div>
 
           <div className={styles.body} data-tv-body>
+            {board.cardsHeading ? (
+              <div className={styles.cardsHeading}>
+                <h2>{board.cardsHeading.name}</h2>
+                <p>{board.cardsHeading.note}</p>
+              </div>
+            ) : null}
             {board.cards.length > 0 ? (
               <ul className={styles.cards}>
                 {board.cards.map((card) => (
@@ -177,7 +183,15 @@ export default function TvStage({
                 ))}
               </ul>
             ) : null}
-            <div className={styles.columns}>
+            <div
+              className={styles.columns}
+              data-photo-side={config.photoSide}
+              style={{
+                gridTemplateColumns: board.columnWidths
+                  .map((width) => `minmax(0, ${width}fr)`)
+                  .join(" "),
+              }}
+            >
               {board.columns.map((column, index) => (
                 <Column
                   key={column.blocks[0].slug}

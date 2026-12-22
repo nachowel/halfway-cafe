@@ -57,6 +57,32 @@
     calc(var(--u) * var(--b-paddingBottom));
 }
 
+.cardsHeading {
+  display: flex;
+  flex-shrink: 0;
+  align-items: baseline;
+  gap: calc(var(--u) * 22);
+  height: calc(var(--u) * var(--m-cardsHeadingBox));
+  margin-bottom: calc(var(--u) * var(--b-cardsHeadingMargin));
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.cardsHeading h2 {
+  color: var(--tv-heading);
+  font-family: inherit;
+  font-size: calc(var(--u) * var(--m-cardsHeading));
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: calc(var(--u) * var(--m-cardsHeadingBox));
+  text-transform: uppercase;
+}
+
+.cardsHeading p {
+  color: var(--tv-note);
+  font-size: calc(var(--u) * var(--m-cardsNote));
+}
+
 .cards {
   display: grid;
   flex-shrink: 0;
@@ -75,12 +101,12 @@
 .cardTop {
   display: flex;
   align-items: center;
-  gap: calc(var(--u) * 10);
+  gap: calc(var(--u) * var(--b-cardPhotoGap));
+  height: calc(var(--u) * var(--m-cardPhoto));
 }
 
 .cardName {
-  color: var(--tv-heading);
-  font-size: calc(var(--u) * 25);
+  font-size: calc(var(--u) * var(--m-cardName));
   font-weight: 700;
   line-height: 1.05;
 }
@@ -88,22 +114,20 @@
 .cardPrice {
   margin-top: calc(var(--u) * 4);
   color: var(--tv-price);
-  font-size: calc(var(--u) * 38);
+  font-size: calc(var(--u) * var(--m-cardPrice));
   font-weight: 700;
   line-height: 1;
 }
 
 .cardDescription {
   margin-top: calc(var(--u) * 6);
-  font-size: calc(var(--u) * var(--b-cardDescription));
-  line-height: calc(var(--u) * var(--b-cardDescriptionLine));
+  font-size: calc(var(--u) * var(--m-cardDescription));
+  line-height: calc(var(--u) * var(--m-cardDescriptionLine));
 }
 
 .columns {
   display: grid;
   flex: 1;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
   gap: calc(var(--u) * var(--b-columnGap));
   min-height: 0;
 }
@@ -133,6 +157,11 @@
   gap: calc(var(--u) * var(--b-headingGap));
   height: calc(var(--u) * var(--m-headingBox));
   margin-bottom: calc(var(--u) * var(--m-headingMargin));
+}
+
+.columns[data-photo-side="left"] .headingRow {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
 }
 
 .heading {
@@ -216,7 +245,7 @@
   flex-shrink: 0;
   width: calc(var(--u) * var(--m-priceColumn));
   color: var(--tv-price);
-  font-size: calc(var(--u) * var(--m-name));
+  font-size: calc(var(--u) * var(--m-price));
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   line-height: calc(var(--u) * var(--m-nameLine));
@@ -259,14 +288,14 @@
 }
 
 .cardPhoto {
-  width: calc(var(--u) * var(--b-cardPhoto));
-  height: calc(var(--u) * var(--b-cardPhoto));
+  width: calc(var(--u) * var(--m-cardPhoto));
+  height: calc(var(--u) * var(--m-cardPhoto));
   border-radius: 50%;
 }
 
 .headingPhoto {
   width: calc(var(--u) * var(--m-headingPhoto));
-  height: calc(var(--u) * var(--m-headingBox));
+  height: calc(var(--u) * var(--m-headingPhotoHeight));
   border-radius: calc(var(--u) * 10);
 }
 

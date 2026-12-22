@@ -234,7 +234,7 @@ export default function TvContentPanel({
           />
           <Toggle
             label="Photo cards"
-            hint="Shows the first 7 products of the first category with their photos."
+            hint="Shows the set breakfasts, or the first 7 products of the first category, with photos."
             checked={config.showPhotoCards}
             onChange={(showPhotoCards) => update({ showPhotoCards })}
           />

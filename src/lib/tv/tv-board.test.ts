@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import { SET_BREAKFAST_NOTE } from "../menu-notes.ts";
 import type { QrMenuCategory, QrMenuProduct } from "../qr-menu-data.ts";
 import {
+  TV_PERCENT,
   TV_SCREENS,
   TV_SCREEN_IDS,
   defaultTvConfig,
@@ -195,6 +197,57 @@ test("photo cards take the first seven products and need no photo", () => {
   assert.equal(new Set(getBoardItemIds(result)).size, 13);
 });
 
+test("set breakfasts share one heading, short names and the verified note", () => {
+  const sets = [1, 2, 3, 4, 5].map((n) => product(`s${n}`, { name: `Set Breakfast ${n}` }));
+  const menu = [category("breakfast", [...sets, ...many("x", 4)]), category("lunch", many("l", 3))];
+  // Set 5 is saved with the photo of Set 1.
+  const photos = { s1: "/one.png", s2: "/two.png", s5: "/one.png" };
+  const result = board(menu, {}, "1", photos);
+  assert.deepEqual(result.cardsHeading, { name: "Set Breakfasts", note: SET_BREAKFAST_NOTE });
+  assert.deepEqual(result.cards.map((card) => card.name), ["Set 1", "Set 2", "Set 3", "Set 4", "Set 5"]);
+  assert.deepEqual(result.cards.map((card) => card.photo), ["/one.png", "/two.png", null, null, null]);
+  assert.equal(new Set(getBoardItemIds(result)).size, 12);
+
+  const media = [upload("five", "item:s5")];
+  assert.equal(board(menu, { media }, "1", photos).cards[4].photo, "five-moving");
+  assert.equal(board(menu, { showDescriptions: false }, "1").cardsHeading?.note, "");
+  assert.equal(board([category("a", many("a", 9))], {}, "1").cardsHeading, null);
+});
+
+test("every design choice keeps all products and readable names", () => {
+  const menu = ["a", "b", "c", "d"].map((slug) => category(slug, many(slug, 6)));
+  for (const columns of [null, 2, 3, 4] as const) {
+    for (const size of [TV_PERCENT.min, TV_PERCENT.max]) {
+      const textSizes = { heading: size, name: size, description: size, price: size };
+      const columnWidths = [130, 80, 100, 100];
+      const result = board(menu, { columns, columnWidths, textSizes, photoSize: size });
+      assert.deepEqual(result.omitted, []);
+      assert.equal(new Set(getBoardItemIds(result)).size, 24);
+      assert.ok(result.metrics.name >= TV_SCREENS["2"].minName);
+      assert.equal(result.columnWidths.length, result.columns.length);
+      if (columns) {
+        assert.equal(result.columns.length, columns);
+        assert.ok(result.columnWidths[0] > result.columnWidths[1] * 1.6);
+      }
+    }
+  }
+});
+
+test("a long word makes the text smaller instead of being cut", () => {
+  const menu = (name: string) =>
+    ["a", "b", "c", "d"].map((slug) => category(slug, [product(slug, { name, description: "" })]));
+  const nameSize = (name: string) => board(menu(name), { columns: 4 }).metrics.name;
+  assert.ok(nameSize("Worcestershiresauce") < nameSize("Pie"));
+});
+
+test("a larger part grows compared with the rest of the text", () => {
+  const menu = [category("a", many("a", 12)), category("b", many("b", 11))];
+  const normal = board(menu).metrics;
+  const textSizes = { heading: 100, name: 100, description: 100, price: 130 };
+  const larger = board(menu, { textSizes }).metrics;
+  assert.ok(larger.price / larger.name > (normal.price / normal.name) * 1.2);
+});
+
 test("no photo is shown in two places", () => {
   const menu = [category("a", many("a", 8, { description: "" }))];
   const photos = Object.fromEntries(menu[0].products.map(({ id }) => [id, `/${id}.png`]));
@@ -209,7 +262,7 @@ test("no photo is shown in two places", () => {
 
 test("a long heading keeps its words instead of its photo", () => {
   const photos = { a0: "/a0.png" };
-  const menu = [category("a", many("a", 3))];
+  const menu = [category("a", many("a", 3)), category("b", many("b", 3))];
   assert.equal(blocksOf(board(menu, {}, "2", photos))[0].photos.length, 1);
   menu[0].name = "Pancakes, Eggs and Traditional Breakfasts to Share";
   const [block] = blocksOf(board(menu, {}, "2", photos));

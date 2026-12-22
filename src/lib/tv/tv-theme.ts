@@ -1,4 +1,10 @@
-import type { TvAccent, TvConfig, TvTemplate } from "./tv-config.ts";
+import type {
+  TvAccent,
+  TvConfig,
+  TvNameColor,
+  TvPriceColor,
+  TvTemplate,
+} from "./tv-config.ts";
 
 export interface TvTheme {
   background: string;
@@ -25,11 +31,12 @@ const HEADINGS: Record<TvAccent, string> = {
   green: "#4fe0c0",
 };
 
-/** Gold headings need paler prices, so the two are told apart. */
-const PRICES: Record<TvAccent, string> = {
-  gold: "#ffe88a",
-  orange: "#ffe88a",
-  green: "#ffcf5c",
+const NAMES: Record<TvNameColor, string> = { white: "#ffffff", cream: "#fff0d2" };
+
+const PRICES: Record<TvPriceColor, string> = {
+  gold: "#ffcf5c",
+  yellow: "#ffe88a",
+  white: "#ffffff",
 };
 
 const NOTES: Record<TvAccent, string> = {
@@ -38,12 +45,17 @@ const NOTES: Record<TvAccent, string> = {
   green: "#9ed8cb",
 };
 
-export function getTvTheme({ template, accent }: Pick<TvConfig, "template" | "accent">): TvTheme {
+export function getTvTheme({
+  template,
+  accent,
+  nameColor,
+  priceColor,
+}: Pick<TvConfig, "template" | "accent" | "nameColor" | "priceColor">): TvTheme {
   return {
     ...TEMPLATES[template],
-    text: "#ffffff",
+    text: NAMES[nameColor],
     muted: "#c6ccd1",
-    price: PRICES[accent],
+    price: PRICES[priceColor],
     heading: HEADINGS[accent],
     note: NOTES[accent],
   };

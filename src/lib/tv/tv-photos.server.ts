@@ -11,20 +11,6 @@ const PATH_BY_REFERENCE = new Map(
   mapping.assets.map((asset) => [`cloudinary/${asset.publicId}`, asset.objectPath]),
 );
 
-/**
- * Set Breakfast 5 is saved with the photo of Set Breakfast 1. Its own photo is
- * in the same storage folder. This stops applying once the menu is corrected.
- */
-const SET_5_ID = "5e2c2308-5fdb-44b0-81c3-e36e0455b7ef";
-const SET_1_PHOTO = "/set%20breakfast/set1.png";
-const SET_5_PHOTO = "/set%20breakfast/set5.png";
-
-function correctSource(id: string, source: string | null) {
-  return id === SET_5_ID && source?.includes(SET_1_PHOTO)
-    ? source.replace(SET_1_PHOTO, SET_5_PHOTO)
-    : source;
-}
-
 /** Null when uploads are not configured on this server. */
 export function getCloudinaryKeys(): CloudinaryKeys | null {
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
@@ -56,9 +42,8 @@ export async function getTvPhotos(): Promise<Record<string, string>> {
     (await supabase?.from("menu_items").select("id, image_url").eq("active", true)) ?? {};
 
   const photos: Record<string, string> = {};
-  for (const { id, image_url } of data ?? []) {
-    const source = correctSource(id, image_url);
-    const image = resolvePublicImage(PATH_BY_REFERENCE.get(source ?? "") ?? source, "thumbnail");
+  for (const { id, image_url: source } of data ?? []) {
+    const image = resolvePublicImage(PATH_BY_REFERENCE.get(source) ?? source, "thumbnail");
     // "supabase" is the public copy of the same photo, used without Cloudinary keys.
     if (image?.provider === "cloudinary" || image?.provider === "supabase") {
       photos[id] = image.src;

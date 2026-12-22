@@ -4,7 +4,7 @@ import { categoryTarget, itemTarget, normalizeTvMedia, type TvMedia } from "./tv
 export const TV_SCREENS = {
   "1": {
     inches: 85,
-    minName: 22,
+    minName: 20,
     categorySlugs: [
       "breakfast",
       "omelettes",
@@ -46,8 +46,25 @@ export function tvConfigKey(screen: TvScreenId) {
 export const TV_TEMPLATES = ["charcoal", "green", "black"] as const;
 export const TV_ACCENTS = ["gold", "orange", "green"] as const;
 
+export const TV_NAME_COLORS = ["white", "cream"] as const;
+export const TV_PRICE_COLORS = ["gold", "yellow", "white"] as const;
+export const TV_COLUMN_COUNTS = [2, 3, 4] as const;
+export const TV_PHOTO_SIDES = ["right", "left"] as const;
+
 export type TvTemplate = (typeof TV_TEMPLATES)[number];
 export type TvAccent = (typeof TV_ACCENTS)[number];
+export type TvNameColor = (typeof TV_NAME_COLORS)[number];
+export type TvPriceColor = (typeof TV_PRICE_COLORS)[number];
+
+/** Percentages of the recommended design. */
+export const TV_PERCENT = { min: 80, max: 130, default: 100 } as const;
+
+export interface TvTextSizes {
+  heading: number;
+  name: number;
+  description: number;
+  price: number;
+}
 
 /**
  * What one TV shows. The lists refer to the live menu and never replace it:
@@ -61,7 +78,19 @@ export interface TvConfig {
   itemOrder: string[];
   hiddenItemIds: string[];
   template: TvTemplate;
+  /** Colour of the category headings. */
   accent: TvAccent;
+  nameColor: TvNameColor;
+  priceColor: TvPriceColor;
+  /** Null chooses the count that allows the largest text. */
+  columns: (typeof TV_COLUMN_COUNTS)[number] | null;
+  /** Relative width of each column, used when `columns` is set. */
+  columnWidths: number[];
+  /** Relative sizes; together they always fill the screen. */
+  textSizes: TvTextSizes;
+  photoSize: number;
+  /** Side of the photo beside each heading. */
+  photoSide: (typeof TV_PHOTO_SIDES)[number];
   showLogo: boolean;
   showDescriptions: boolean;
   /** Shows the first products of the first category as cards with photos. */
@@ -89,6 +118,18 @@ export function defaultTvConfig(screen: TvScreenId): TvConfig {
     hiddenItemIds: [],
     template: "charcoal",
     accent: "green",
+    nameColor: "white",
+    priceColor: "gold",
+    columns: null,
+    columnWidths: Array(4).fill(TV_PERCENT.default),
+    textSizes: {
+      heading: TV_PERCENT.default,
+      name: TV_PERCENT.default,
+      description: TV_PERCENT.default,
+      price: TV_PERCENT.default,
+    },
+    photoSize: TV_PERCENT.default,
+    photoSide: "right",
     showLogo: true,
     showDescriptions,
     showPhotoCards,
@@ -120,10 +161,18 @@ function booleanOr(value: unknown, fallback: boolean) {
   return typeof value === "boolean" ? value : fallback;
 }
 
+function numberOr(value: unknown, range: { min: number; max: number; default: number }) {
+  return typeof value === "number" && Number.isFinite(value)
+    ? Math.min(range.max, Math.max(range.min, value))
+    : range.default;
+}
+
 export function normalizeTvConfig(value: unknown, screen: TvScreenId): TvConfig {
   const defaults = defaultTvConfig(screen);
   if (typeof value !== "object" || value === null) return defaults;
   const input = value as Record<string, unknown>;
+  const sizes = (input.textSizes ?? {}) as Record<string, unknown>;
+  const widths = Array.isArray(input.columnWidths) ? input.columnWidths : [];
 
   return {
     schemaVersion: 1,
@@ -134,16 +183,25 @@ export function normalizeTvConfig(value: unknown, screen: TvScreenId): TvConfig 
     hiddenItemIds: keyList(input.hiddenItemIds),
     template: pick(TV_TEMPLATES, input.template, defaults.template),
     accent: pick(TV_ACCENTS, input.accent, defaults.accent),
+    nameColor: pick(TV_NAME_COLORS, input.nameColor, defaults.nameColor),
+    priceColor: pick(TV_PRICE_COLORS, input.priceColor, defaults.priceColor),
+    columns: pick([null, ...TV_COLUMN_COUNTS], input.columns, null),
+    columnWidths: defaults.columnWidths.map((_, index) => numberOr(widths[index], TV_PERCENT)),
+    textSizes: {
+      heading: numberOr(sizes.heading, TV_PERCENT),
+      name: numberOr(sizes.name, TV_PERCENT),
+      description: numberOr(sizes.description, TV_PERCENT),
+      price: numberOr(sizes.price, TV_PERCENT),
+    },
+    photoSize: numberOr(input.photoSize, TV_PERCENT),
+    photoSide: pick(TV_PHOTO_SIDES, input.photoSide, defaults.photoSide),
     showLogo: booleanOr(input.showLogo, defaults.showLogo),
     showDescriptions: booleanOr(input.showDescriptions, defaults.showDescriptions),
     showPhotoCards: booleanOr(input.showPhotoCards, defaults.showPhotoCards),
     splitDrinks: booleanOr(input.splitDrinks, defaults.splitDrinks),
     media: normalizeTvMedia(input.media),
     animate: booleanOr(input.animate, defaults.animate),
-    photoSeconds:
-      typeof input.photoSeconds === "number" && Number.isFinite(input.photoSeconds)
-        ? Math.min(TV_PHOTO_SECONDS.max, Math.max(TV_PHOTO_SECONDS.min, input.photoSeconds))
-        : defaults.photoSeconds,
+    photoSeconds: numberOr(input.photoSeconds, TV_PHOTO_SECONDS),
   };
 }
 
@@ -154,6 +212,12 @@ export function parseTvConfig(value: string | null | undefined, screen: TvScreen
   } catch {
     return defaultTvConfig(screen);
   }
+}
+
+/** The recommended design, keeping this TV's products and uploaded images. */
+export function resetTvDesign(config: TvConfig, screen: TvScreenId): TvConfig {
+  const { categorySlugs, itemOrder, hiddenItemIds, media } = config;
+  return { ...defaultTvConfig(screen), categorySlugs, itemOrder, hiddenItemIds, media };
 }
 
 /** Listed entries first, in list order; the rest keep their original order. */

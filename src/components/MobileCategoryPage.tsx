@@ -12,6 +12,7 @@ import {
 import MobileBottomNav from "@/components/MobileBottomNav";
 import MobileFooter from "@/components/MobileFooter";
 import ResponsivePublicImage from "@/components/ui/ResponsivePublicImage";
+import { SET_BREAKFAST_NOTE } from "@/lib/menu-notes";
 import type { ResolvedPublicImage } from "@/types/public-image";
 
 export type CategoryRow = {
@@ -233,7 +234,7 @@ export default function MobileCategoryPage({
 
         {categorySlug === "breakfast" ? (
           <p className="mx-4 mb-[6px] mt-[6px] font-inter text-[13px] text-[#6B6B6B]">
-            All set breakfasts include tea or coffee and 2 toast or bread.
+            {SET_BREAKFAST_NOTE}
           </p>
         ) : null}
 
