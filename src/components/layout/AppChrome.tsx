@@ -31,7 +31,7 @@ export default function AppChrome({
   }
 
   if (isAdminRoute) {
-    return <main className="overflow-x-hidden">{children}</main>;
+    return <main className="overflow-x-clip">{children}</main>;
   }
 
   return (

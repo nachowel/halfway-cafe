@@ -3,6 +3,7 @@ import "server-only";
 import { getQrMenuData } from "../qr-menu.server";
 import { createLivePublicServerClient } from "../supabase-public";
 import { parseTvConfig, TV_CONFIG_KEY, type TvConfig } from "./tv-config";
+import { getTvPhotos } from "./tv-photos.server";
 import type { TvState } from "./tv-sync";
 
 async function loadTvConfig(): Promise<TvConfig> {
@@ -31,6 +32,7 @@ export async function getTvState(): Promise<TvState | null> {
       version: process.env.VERCEL_GIT_COMMIT_SHA?.trim() ?? "",
       config,
       categories: menu.categories,
+      photos: getTvPhotos(),
     };
   } catch {
     console.error("TV state unavailable: settings could not be read.");

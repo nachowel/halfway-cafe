@@ -1,0 +1,10 @@
+.screen {
+  --u: min(100vw / 1920, 100vh / 1080);
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  cursor: none;
+}

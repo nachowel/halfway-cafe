@@ -1,178 +1,156 @@
 import type { CSSProperties } from "react";
 
 import { formatQrMenuPrice } from "@/lib/qr-menu-data";
-import type { TvMenuBlock, TvMenuItem, TvMenuPage } from "@/lib/tv/tv-menu-pages";
+import {
+  TV_BOARD,
+  type TvBoard,
+  type TvBoardBlock,
+  type TvBoardItem,
+  type TvBoardZone,
+} from "@/lib/tv/tv-board";
+import type { TvConfig } from "@/lib/tv/tv-config";
+import { getTvTheme } from "@/lib/tv/tv-theme";
+import TvPhotoSlot from "./TvPhotoSlot";
 import styles from "./TvStage.module.css";
 
-function BlockHeading({ block }: { block: TvMenuBlock }) {
-  return (
-    <>
-      <h2 className={styles.heading}>
-        {block.name}
-        {block.continued ? <span className={styles.continued}>continued</span> : null}
-      </h2>
-      {block.note ? <p className={styles.note}>{block.note}</p> : null}
-    </>
-  );
-}
-
-function ItemText({ item }: { item: TvMenuItem }) {
-  return (
-    <>
-      <span className={styles.name}>{item.name}</span>
-      {item.description ? (
-        <span className={styles.description}>{item.description}</span>
-      ) : null}
-    </>
-  );
-}
-
-function MenuPage({ page }: { page: TvMenuPage }) {
-  if (page.layout === "table") {
-    const { block, priceLabels } = page;
-    return (
-      <section>
-        <BlockHeading block={block} />
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th aria-label="Item" />
-              {priceLabels.map((label) => (
-                <th key={label}>{label}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {block.items.map((item) => {
-              const single = item.prices.find((price) => price.label === null);
-              return (
-                <tr key={item.id} data-tv-item={item.id}>
-                  <td className={styles.tableText}>
-                    <ItemText item={item} />
-                  </td>
-                  {single ? (
-                    <td className={styles.price} colSpan={priceLabels.length}>
-                      {formatQrMenuPrice(single.value)}
-                    </td>
-                  ) : (
-                    priceLabels.map((label) => {
-                      const price = item.prices.find((option) => option.label === label);
-                      return (
-                        <td key={label} className={styles.price}>
-                          {price ? formatQrMenuPrice(price.value) : "–"}
-                        </td>
-                      );
-                    })
-                  )}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </section>
-    );
+function Prices({ item, labels }: { item: TvBoardItem; labels: TvBoardBlock["priceLabels"] }) {
+  const single = item.prices.find((price) => price.label === null);
+  if (single || labels.length === 0) {
+    return <span className={styles.price}>{formatQrMenuPrice((single ?? item.prices[0]).value)}</span>;
   }
+  return labels.map((label) => {
+    const price = item.prices.find((option) => option.label === label);
+    return (
+      <span key={label} className={styles.price}>
+        {price ? formatQrMenuPrice(price.value) : "–"}
+      </span>
+    );
+  });
+}
 
+function Block({ block }: { block: TvBoardBlock }) {
   return (
-    <div className={styles.columns}>
-      {page.columns.map((blocks) => (
-        <div key={blocks[0].key} className={styles.column}>
-          {blocks.map((block) => (
-            <section key={block.key} className={styles.block}>
-              <BlockHeading block={block} />
-              <ul>
-                {block.items.map((item) => (
-                  <li key={item.id} className={styles.row} data-tv-item={item.id}>
-                    <div className={styles.rowText}>
-                      <ItemText item={item} />
-                    </div>
-                    <span className={styles.price}>
-                      {formatQrMenuPrice(item.prices[0].value)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
+    <section className={styles.block}>
+      <h2 className={styles.heading}>{block.name}</h2>
+      {block.note ? <p className={styles.note}>{block.note}</p> : null}
+      {block.priceLabels.length > 0 ? (
+        <div className={styles.labels} aria-hidden="true">
+          {block.priceLabels.map((label) => (
+            <span key={label}>{label}</span>
           ))}
         </div>
+      ) : null}
+      <div
+        className={`${styles.columns} ${block.priceLabels.length > 0 ? styles.table : ""}`}
+      >
+        {block.columns.map((items) => (
+          <ul key={items[0].id}>
+            {items.map((item) => (
+              <li key={item.id} className={styles.row} data-tv-item={item.id}>
+                <div className={styles.line}>
+                  <span className={styles.name}>{item.name}</span>
+                  <Prices item={item} labels={block.priceLabels} />
+                </div>
+                {item.description ? (
+                  <p className={styles.description}>{item.description}</p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Zone({ zone, order }: { zone: TvBoardZone; order: number }) {
+  return (
+    <div className={styles.zone} style={{ "--spread": zone.rowSpread } as CSSProperties}>
+      {zone.blocks.map((block) => (
+        <Block key={block.slug} block={block} />
       ))}
+      {zone.photos ? <TvPhotoSlot photos={zone.photos} order={order} /> : null}
     </div>
   );
 }
 
+/** Colours become --tv-*, design sizes --m-* and --b-* (unitless design pixels). */
+function stageVariables(config: TvConfig, board: TvBoard | null) {
+  return Object.fromEntries([
+    ...Object.entries(getTvTheme(config)).map(([key, value]) => [`--tv-${key}`, value]),
+    ...Object.entries(TV_BOARD).map(([key, value]) => [`--b-${key}`, value]),
+    ...Object.entries(board?.metrics ?? {}).map(([key, value]) => [`--m-${key}`, value]),
+  ]) as CSSProperties;
+}
+
+/**
+ * The 1920x1080 menu board, used by both the TV and the admin preview. The
+ * parent sets --u, the size of one design pixel.
+ */
 export default function TvStage({
-  connectionLost,
+  board,
+  config,
+  connectionLost = false,
   logoSrc,
-  page,
-  pageCount,
-  pageIndex,
-  showQr,
 }: {
-  connectionLost: boolean;
+  board: TvBoard | null;
+  config: TvConfig;
+  connectionLost?: boolean;
   logoSrc: string;
-  page: TvMenuPage | null;
-  pageCount: number;
-  pageIndex: number;
-  showQr: boolean;
 }) {
   return (
-    <div className={styles.screen}>
-      <div className={styles.stage}>
-        <aside className={styles.rail}>
-          <div className={styles.brand}>
-            {/* Signed Cloudinary URLs are delivered directly, not through next/image. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={styles.logo} src={logoSrc} alt="" />
-            <h1 className={styles.brandName}>Halfway Cafe</h1>
-            <p className={styles.tagline}>Freshly made, every day</p>
-          </div>
-
-          {showQr ? (
-            <div className={styles.qr}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/images/tv/qr-menu.svg" alt="QR code for the Halfway Cafe menu" />
-              <p>Scan for full menu</p>
+    <div
+      className={styles.stage}
+      style={stageVariables(config, board)}
+      data-template={config.template}
+      data-tv-stage
+    >
+      {board ? (
+        <>
+          <div className={styles.header}>
+            {config.showLogo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img className={styles.logo} src={logoSrc} alt="" />
+            ) : null}
+            <div>
+              <p className={styles.brandName}>Halfway Cafe</p>
+              <p className={styles.tagline}>Freshly made, every day</p>
             </div>
-          ) : null}
-
-          <div className={styles.railFoot}>
             <p className={styles.allergens}>
               <strong>Allergies?</strong> Please speak to our staff before ordering.
             </p>
-            {pageCount > 1 ? (
-              <div className={styles.dots} aria-hidden="true">
-                {Array.from({ length: pageCount }, (_, index) => (
-                  <span key={index} data-active={index === pageIndex} />
-                ))}
+          </div>
+
+          <div className={styles.body} data-tv-body>
+            <Zone zone={board.wide} order={2} />
+            <Zone zone={board.narrow} order={3} />
+          </div>
+
+          <div className={styles.rail}>
+            {board.railPhotos.map((photos, index) => (
+              <TvPhotoSlot key={index} photos={photos} order={index} />
+            ))}
+            {config.showQr ? (
+              <div className={styles.qr}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/images/tv/qr-menu.svg" alt="QR code for the Halfway Cafe menu" />
+                <p>Scan for full menu</p>
               </div>
             ) : null}
           </div>
-        </aside>
+        </>
+      ) : (
+        <div className={styles.message}>
+          <h2>Please order with our team</h2>
+          <p>Our menu screen is updating. A member of staff will be happy to help.</p>
+        </div>
+      )}
 
-        <main className={styles.content}>
-          {page ? (
-            <div
-              key={pageIndex}
-              className={styles.page}
-              style={{ "--spread": page.rowSpread } as CSSProperties}
-              data-tv-page={pageIndex}
-            >
-              <MenuPage page={page} />
-            </div>
-          ) : (
-            <div className={styles.message}>
-              <h2>Please order with our team</h2>
-              <p>Our menu screen is updating. A member of staff will be happy to help.</p>
-            </div>
-          )}
-        </main>
-
-        {connectionLost ? (
-          <p className={styles.notice} role="status">
-            {page ? "Reconnecting – showing our last saved menu" : "Reconnecting…"}
-          </p>
-        ) : null}
-      </div>
+      {connectionLost ? (
+        <p className={styles.notice} role="status">
+          {board ? "Reconnecting – showing our last saved menu" : "Reconnecting…"}
+        </p>
+      ) : null}
     </div>
   );
 }

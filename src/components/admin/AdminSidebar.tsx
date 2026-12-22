@@ -12,6 +12,7 @@ const navItems = [
   { href: "/admin/dashboard", icon: "📊", label: "Dashboard" },
   { href: "/admin/menu", icon: "🍳", label: "Menu Items" },
   { href: "/admin/categories", icon: "🏷️", label: "Categories" },
+  { href: "/admin/tv-menu", icon: "📺", label: "TV Menu Manager" },
   { href: "/admin/opening-hours", icon: "🕐", label: "Opening Hours" },
   { href: "/admin/gallery", icon: "🖼️", label: "Gallery" },
   { href: "/admin/settings", icon: "⚙️", label: "Settings" },

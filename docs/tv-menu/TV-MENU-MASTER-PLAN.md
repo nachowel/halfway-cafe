@@ -5,21 +5,33 @@ Son güncelleme: 22 Aralık 2026
 | Faz | Durum |
 |---|---|
 | TV-01 Analiz ve plan | Onaylandı |
-| TV-02 Temel yayın | Tamamlandı, tasarım incelemesi bekliyor |
-| TV-03 Yönetim paneli | Onay bekliyor |
-| TV-04 Medya ve diğer modlar | Başlamadı |
+| TV-02 Temel yayın | Tamamlandı. Sayfalama ve rotasyonu TV-03'te kaldırıldı |
+| TV-03 Sabit menü panosu ve yönetim paneli | Yerelde hazır, işletme sahibinin tasarım onayı bekleniyor |
+| TV-04 Hareketli görsel yükleme | Başlamadı |
 | TV-05 Gerçek cihaz ve yayına hazırlık | Başlamadı |
 
-Bölüm 1–4, TV-01 sırasındaki durumu anlatır.
+Bölüm 1–4, TV-01 sırasındaki durumu anlatır. Aşağıdaki kesin gereksinimlerle çelişen her ifadede bu gereksinimler geçerlidir.
+
+## Kesin işletme gereksinimleri
+
+İşletme sahibinin 22 Aralık 2026 tarihli düzeltmesi:
+
+- TV, **sabit bir dijital menü panosudur**. Kategoriler, ürün adları, açıklamalar, fiyatların yeri ve kolonlar yerinde kalır.
+- Menü sayfa değiştirmez, kategoriler dönmez. Reklam veya promosyon menünün tamamını kapatmaz.
+- Hareket eden tek şey, tasarımdaki belirli alanlara yerleştirilen yemek görselleridir (GIF, Animated WebP, CSS animasyonu). Bu hareket metni, fiyatı ve yerleşimi etkilemez.
+- Hangi kategori ve ürünlerin görüneceği admin panelinden seçilir. 108 ürünün tek ekrana sığması gerekmez. **Sığmayan içerik başka sayfaya bölünmez.**
+- Her televizyonun kendi sabit içeriği olabilmelidir.
+- Fiyatlar canlı menüden gelmeye devam eder. Sabit olan fiyatın kendisi değil, ekrandaki yeridir.
 
 ## Özet
 
 - **TV-02 bu mimariyle tamamlandı.** Yeni tablo, migration, npm paketi veya Firebase gerekmiyor.
 - **Fiyatlar tek kaynaktan gelir.** TV, QR menünün kullandığı `getQrMenuData()` fonksiyonunu kullanır. Admin panelindeki fiyat değişikliği en geç yaklaşık 20 saniyede TV'ye yansır.
+- **Menü tek ekrandır.** Sayfalama, rotasyon ve tam ekran slayt modları yoktur (bölüm 5.4).
 - **Ayarlar `site_settings` tablosunda tek bir JSON satırı olarak durur.** Satır yokken TV varsayılan ayarlarla çalışır.
 - **Cami TV App'ten mantık alınır, bileşenler kopyalanmaz.** En değerli parçalar slayt sayacı, bozuk görselden kurtarma ve ekran ölçekleme mantığıdır. Üç davranış bilerek değiştirilir (bölüm 3).
 - **Yayın cihazı kararı verildi:** Android / Google TV üzerinde Fully Kiosk Browser (bölüm 5.8).
-- **Bekleyen onay:** TV-03'te veritabanına yazma izni (bölüm 10).
+- **Bekleyen onaylar:** pano tasarımı ve gerçek kaydetme denemesi (bölüm 10).
 
 ## 1. Projelerin mevcut durumu
 
@@ -92,7 +104,7 @@ Planı etkileyen üç bulgu:
 | `tvFirestoreState.ts:154` | Hata olunca örnek veriye dönülmez, **son başarılı veri korunur** | Müşteriye yanlış fiyat gösterilmemeli |
 | `DonationDisplayLayout.tsx:208` | Bozuk görseli yeniden deneme bütün modlarda çalışır | Geçici bir kesintide slayt kalıcı olarak kaybolmamalı |
 | `DonationDisplayLayout.tsx:106` | Sonraki slayta, görsel gerçekten yüklendikten sonra geçilir | Yavaş internette boş ekran görünmesini önler |
-| `tvRotationState.ts` | Tek zamanlayıcı ve test edilebilir saat yaklaşımı korunur, iki aşamalı yapı yerine oynatma listesi kullanılır | Dört modu tek mekanizma yönetir, slayt seti ortadan kesilmez |
+| `tvRotationState.ts` | Taşınmaz | Menü sabittir, rotasyon yoktur |
 | `startTvDisplayModeSync` | Firestore aboneliği yerine düzenli sorgulama | Firebase taşınmıyor |
 | `TvDisplayControlSection.tsx` | Mod kartları fikri korunur, arayüz Halfway admin stiliyle yazılır | Farklı tasarım sistemi |
 
@@ -102,8 +114,8 @@ Planı etkileyen üç bulgu:
 
 1. **TV ayar modeli:** varsayılanlar, doğrulama ve bozuk JSON'a dayanıklılık.
 2. **TV durum adresi:** `GET /api/tv/state`. Ayar, menü, imzalı medya adresleri ve uygulama sürümünü tek yanıtta verir.
-3. **Menü sayfalama:** seçilen ürünleri okunabilir ekranlara böler.
-4. **Oynatma listesi:** dört modu tek mekanizmayla yürütür.
+3. **Pano yerleşimi:** seçilen ürünleri tek ekrana yerleştirir.
+4. **Görsel alanı:** yemek görsellerini sabit bir çerçeve içinde oynatır.
 5. **TV sahnesi:** hem `/tv` hem admin önizlemesi aynı bileşeni kullanır.
 6. **Admin sayfası:** `/admin/tv-menu`.
 7. **İmzalı medya yükleme:** tarayıcıdan doğrudan Cloudinary'ye.
@@ -128,25 +140,28 @@ Cloudinary imzalama ─────┘
 
 Tablo herkese açık okunur. Bu nedenle ayarlara gizli bilgi yazılmaz.
 
-TV-02'de uygulanan model:
+Uygulanan model:
 
 ```ts
 interface TvConfig {
   schemaVersion: 1;
-  mode: "menu" | "menu-media" | "rotation" | "slideshow"; // şimdilik hepsi menü gösterir
-  categorySlugs: string[];      // boş = bütün aktif kategoriler
-  hiddenItemIds: string[];      // yeni ürünler kendiliğinden görünür
-  showDescriptions: boolean;    // varsayılan: true
-  showQr: boolean;              // varsayılan: true
-  menuPageSeconds: number;      // 5–120, varsayılan: 20
+  categorySlugs: string[];      // panodaki kategoriler, pano sırasıyla
+  itemOrder: string[];          // yalnızca TV'ye özel ürün sırası
+  hiddenItemIds: string[];
+  template: "green-gold" | "cream" | "dark";
+  accent: "gold" | "orange" | "green";
+  headingSize: "s" | "m" | "l";
+  itemSize: "s" | "m" | "l";
+  showLogo: boolean;
+  showDescriptions: boolean;
+  showQr: boolean;
 }
 ```
 
-Kullanılmayan alanlar önceden eklenmedi. TV-03 `template`, `textSize` ve `accent` alanlarını, TV-04 `slidesPerBreak` ile `slides` alanlarını ekler. Medya hazır olunca varsayılan mod `menu-media` olur.
+- Kayıt yokken pano Breakfast, Omelettes ve Burgers kategorilerini gösterir (29 ürün).
+- Siteye eklenen yeni bir **kategori** TV'ye kendiliğinden gelmez. Seçili bir kategoriye eklenen yeni **ürün** ise görünür.
 
-Bir slayt kaydı `publicId`, `version`, `format`, `width`, `height`, `durationSeconds` (3–300) ve `enabled` alanlarını taşır. Dizi sırası gösterim sırasıdır.
-
-**Birden fazla TV:** ileride `tv_config:bar` satırı ve `/tv?screen=bar` adresi yeterli olur. İlk sürümde yalnızca `main` desteklenir ve cihaz yönetimi yapılmaz.
+**Birden fazla TV:** her TV kendi satırını kullanır (`tv_config:main`, `tv_config:bar`) ve `/tv?screen=bar` gibi kendi adresinden açılır. Tablo değişikliği gerekmez. Şu anda yalnızca `main` uygulanmıştır. İkinci ekran, pano tasarımı onaylandıktan sonra eklenir.
 
 ### 5.3 Güncelleme yöntemi: 20 saniyelik sorgulama
 
@@ -157,27 +172,30 @@ Bir slayt kaydı `publicId`, `version`, `format`, `width`, `height`, `durationSe
 
 12 saat açık bir TV günde yaklaşık 2.160 istek yapar. Yanıt öncekiyle aynıysa ekran yeniden çizilmez ve slayt sayaçları sıfırlanmaz.
 
-### 5.4 Yayın modları
+### 5.4 Sabit pano
 
-| Mod | Davranış |
-|---|---|
-| Menu Only | Menü sayfaları sırayla gösterilir |
-| **Menu + Media** (varsayılan) | Solda yaklaşık %66 menü, sağda yaklaşık %34 medya. İki alanın sayaçları ayrıdır |
-| Rotation | Menü turu, ardından `slidesPerBreak` kadar tam ekran slayt, sonra yeniden menü |
-| Slideshow Only | Yalnızca slaytlar |
+```text
+┌──────────────── üst şerit: logo, ad, alerjen notu ───────────────┬─ görsel ─┐
+│ Geniş alan (ürünler iki kolonda)            │ Dar alan (1 kolon) │ alanı 1  │
+│   ilk kategori                              │   sonraki kategori ├──────────┤
+│   sığarsa ikinci kategori                   │                    │ alanı 2  │
+│                                             │   görsel alanı 3   ├── QR ────┤
+└─────────────────────────────────────────────┴────────────────────┴──────────┘
+```
 
-- Menu + Media modunda medya sabit boyutlu, kendi içinde kırpılan bir kutudadır. Hareket ve geçişler menüyü kaydırmaz.
-- Gösterilebilecek slayt yoksa bütün modlar Menu Only'ye döner.
-- **108 ürünün tamamı tek ekrana okunabilir şekilde sığmaz.** Açıklamalarla birlikte Menu Only modunda 8 sayfa eder, tam tur 160 saniye sürer. Menu + Media daha dar olduğu için daha fazla sayfa gerektirir. Menünün hiç değişmemesi istenirse az sayıda kategori seçilmelidir. Admin paneli sayfa sayısını gösterir.
-- Sandviçler üç fiyat sütunlu tablo olarak gösterilir.
-- Bir kategorinin bütün ürünlerinde aynı olan açıklama, başlığın altında bir kez gösterilir.
-- QR menüdeki alerjen uyarısının kısa hali ekranın altında yer alır.
+- **Yerleşim:** kategoriler seçilen sırayla önce geniş, yer kalmazsa dar alana konur. Metnin altında yeterli boşluk kalan yer görsel alanı olur.
+- **Sığdırma:** gerekirse yazı biraz küçülür. En küçük ürün adı 1080p'de 24 px'tir. Yine de sığmayan kategori panoya konmaz, admin paneli adını söyler ve kaydetmeyi engeller.
+- **Kayıttan sonra menü büyürse:** sığmayan kategori TV'de görünmez, geri kalan pano yayında kalır. Admin paneli açıldığında uyarı çıkar.
+- **Hareket:** her görsel alanı kendi zamanlayıcısıyla en fazla üç görseli yumuşak geçişle değiştirir ve yavaşça yakınlaştırır. Çerçeve sabit ve kırpılmıştır, metni yeniden çizdirmez. Açılmayan görsel atlanır.
+- **Görseller:** şimdilik sitedeki mevcut yemek fotoğrafları, panodaki kategorilere göre seçilir.
+- Sandviçler Roll, Sandwich ve Baguette sütunlarıyla gösterilir. Bu tablo ve Breakfast birlikte sığmaz, ayrı ekran için uygundur.
+- Bütün ürünlerde aynı olan açıklama başlığın altında bir kez yazılır. Yalnızca ürün adını tekrar eden açıklama gösterilmez ("Plain Burger" altında "Plain burger.").
 
 ### 5.5 Medya ve animasyon
 
 **Yükleme.** Sunucu, yetki kontrolünden sonra tek dosyalık bir imza üretir. Tarayıcı dosyayı doğrudan Cloudinary'ye gönderir. Böylece Vercel'in varsayılan 4,5 MB istek sınırına takılmaz ve yeni paket gerekmez. Dosya adı `halfway-cafe/tv/<ad>--<uuid>` olur ve var olan dosyanın üzerine yazılmaz.
 
-**Mevcut görsel kayıt tablosu (`image_assets`) kullanılmaz.** Migration'a göre GIF'i ve 4 MB üzerini kabul etmiyor. Gerekli bilgiler TV ayarındaki slayt kaydında durduğu için migration ihtiyacı kalkar.
+**Mevcut görsel kayıt tablosu (`image_assets`) kullanılmaz.** Migration'a göre GIF'i ve 4 MB üzerini kabul etmiyor. Gerekli bilgiler TV ayarındaki medya kaydında duracağı için migration ihtiyacı kalkar.
 
 **Gösterim.** `c_limit,w_<genişlik>/q_auto/f_webp,fl_awebp` dönüşümü imzalanarak kullanılır. Cloudinary'nin herkese açık demo hesabında denendi:
 
@@ -226,21 +244,24 @@ src/
     admin/tv-menu/page.tsx            TV-03
     admin/tv-menu/actions.ts          TV-03: kaydetme, TV-04: yükleme imzası
   components/
-    tv/TvClient.tsx                   TV-02: sorgulama, sürüm, sayfa sayacı
-    tv/TvStage.tsx + .module.css      TV-02: ölçeklenen sahne ve ilk şablon
-    tv/TvMediaPanel.tsx               TV-04
+    tv/TvClient.tsx                   TV-02: sorgulama ve sürüm
+    tv/TvStage.tsx + .module.css      TV-03: sabit pano, üç şablon
+    tv/TvPhotoSlot.tsx                TV-03: hareketli görsel alanı
     admin/tv/...                      TV-03
     admin/AdminSidebar.tsx            TV-03: bir menü satırı
     layout/AppChrome.tsx              TV-02: /tv istisnası
     CookieBanner.tsx                  TV-02: /tv istisnası
   lib/tv/
     tv-config.ts        + test        TV-02: ayar ve doğrulama
-    tv-menu-pages.ts    + test        TV-02: filtreleme ve sayfalama
+    tv-board.ts         + test        TV-03: seçim ve tek ekrana yerleşim
+    tv-theme.ts         + test        TV-03: şablon renkleri
+    tv-save-core.ts     + test        TV-03: yetki ve kaydetme
+    tv-photos.server.ts               TV-03: mevcut site fotoğrafları
     tv-sync.ts          + test        TV-02: bağlantı, bayat veri, sürüm
     tv-state.server.ts                TV-02: veri toplama
-    tv-playlist.ts      + test        TV-04
     tv-media-core.ts    + test        TV-04
 public/images/tv/qr-menu.svg          TV-02: sabit QR
+scripts/dev/tv-mock-supabase.mjs      TV-03: bellekte çalışan sahte veritabanı
 ```
 
 QR hedefi sabit (`https://halfwaycafe.co.uk/qr-menu`) olduğu için tek bir SVG dosyası yeterlidir.
@@ -250,19 +271,18 @@ QR hedefi sabit (`https://halfwaycafe.co.uk/qr-menu`) olduğu için tek bir SVG 
 Her faz sonunda durulur ve onay beklenir. Push ve deployment yapılmaz.
 
 ### TV-02: Temel yayın
-- Ayar modeli, menü sayfalama, durum adresi, `/tv` sayfası, Menu Only modu, bir şablon ve QR.
-- Site arayüzünden ayırma, son veriyi koruma, sürüm yenileme.
-- **Kabul:** `/tv` canlı fiyatları gösterir, 720p, 1080p ve 4K'da taşma olmaz, kesintide içerik ekranda kalır. Veritabanına yazılmaz.
+- Canlı veri, durum adresi, `/tv`, ölçekleme, kesinti ve sürüm yönetimi, QR. Tamamlandı.
 
-### TV-03: Yönetim paneli
-- Mod, kategori, ürün gizleme, şablon, yazı boyutu, renk ve QR ayarları.
-- Üç şablon, canlı önizleme ve kaydetme.
-- **Kabul:** telefondan kaydedilen ayar en geç yaklaşık 20 saniyede TV'de görünür. Yetkisiz kullanıcı kaydedemez.
+### TV-03: Sabit menü panosu ve yönetim paneli
+- Sayfalama ve rotasyon kaldırıldı, tek ekranlık pano yapıldı.
+- `/admin/tv-menu`: kategori ve ürün seçimi, TV'ye özel sıra, üç şablon, renk, yazı boyutu, logo, açıklama ve QR ayarları, canlı önizleme.
+- **Kabul:** menü metni ve fiyatlar yerinden oynamaz, yalnızca görseller hareket eder. Telefondan kaydedilen ayar yaklaşık 20 saniyede TV'de görünür. Yetkisiz kullanıcı kaydedemez.
 
-### TV-04: Medya ve diğer modlar
+### TV-04: Hareketli görsel yükleme
 - Önce tek bir animasyonlu dosyayla Halfway Cloudinary hesabında deneme.
-- Yükleme, sıralama, süreler, Menu + Media, Rotation ve Slideshow Only.
-- **Kabul:** GIF ve Animated WebP hareketli oynar, bozuk görsel yayını durdurmaz, medya menüyü kaydırmaz.
+- Admin panelinden GIF, Animated WebP ve fotoğraf yükleme, bunları görsel alanlarına atama.
+- Tasarım onayından sonra ikinci televizyon için ayrı ekran ayarı.
+- **Kabul:** animasyonlar yalnızca kendi alanlarında oynar, bozuk görsel yayını durdurmaz, menü kıpırdamaz.
 
 ### TV-05: Gerçek cihaz ve yayına hazırlık
 - Gerçek TV'de okunabilirlik, bellek ve uzun süreli çalışma kontrolü.
@@ -274,10 +294,10 @@ Her faz sonunda durulur ve onay beklenir. Push ve deployment yapılmaz.
 | Risk | Etki | Önlem |
 |---|---|---|
 | Cihazdaki Android WebView güncel olmayabilir | Düzen beklenenden farklı görünebilir | WebView güncel tutulur, TV-05'te gerçek cihazda kontrol edilir |
-| Büyük animasyonlar TV belleğini zorlar | Takılma veya tarayıcının kapanması | 1280 px sınırı, aynı anda en fazla iki görsel, TV-05'te uzun süreli test |
+| Büyük animasyonlar TV belleğini zorlar | Takılma veya tarayıcının kapanması | 960 px sınırı, en fazla dört görsel alanı ve alan başına üç görsel, TV-05'te uzun süreli test |
 | Cloudinary planının animasyon sınırları. İkincil kaynaklara göre ücretsiz plan 10 MB ve toplam 50 megapiksel | 1280×720 animasyon yaklaşık 54 karede sınıra ulaşır | TV-04 öncesi hesabın gerçek limitine bakmak. Öneri: 960×540, birkaç saniyelik döngü |
-| Yerel geliştirme canlı veriye bağlı | Test kaydı üretimi değiştirir | TV-02 yalnızca okur. TV-03 için ayrı izin istenir |
-| RLS yazma politikaları doğrulanmadı | Yetki varsayımı yanlış olabilir | TV-03'ten önce `pg_policies` salt okunur sorguyla kontrol edilir |
+| Yerel geliştirme canlı veriye bağlı | Test kaydı üretimi değiştirir | Kaydetme, `scripts/dev/tv-mock-supabase.mjs` ile denenir. Gerçek kayıt için ayrı izin istenir |
+| RLS yazma politikaları doğrulanmadı | Yetki varsayımı yanlış olabilir | Gerçek kaydetme denemesinden önce `pg_policies` salt okunur sorguyla kontrol edilir |
 | Tek bir geçersiz fiyat bütün menü okumasını durdurur | TV eski veride kalır | Bilinçli olarak korunur: yanlış fiyat göstermekten güvenlidir. Admin paneli uyarı gösterir |
 | `AppChrome` ortak bileşendir | Genel sayfalarda gerileme | Değişiklik yalnızca `/tv` koşuludur, ana sayfa ve QR menü kontrol edilir |
 
@@ -287,7 +307,7 @@ Yalnızca değişen ve doğrudan etkilenen kod test edilir.
 
 | Tür | Kapsam |
 |---|---|
-| Birim (Node test runner) | Ayar doğrulama, sayfalama, oynatma sırası ve sayaç, bozuk görsel atlama, medya adresi ve yükleme kuralları |
+| Birim (Node test runner) | Ayar doğrulama, pano yerleşimi, renk kontrastı, yetki ve kaydetme, bağlantı yönetimi |
 | Tip ve lint | `tsc --noEmit` ve değişen dosyalarda ESLint |
 | Tarayıcı | `/tv`: 1280×720, 1920×1080, 3840×2160. `/admin/tv-menu`: 390 px telefon |
 | Kesinti | Ağ kapatılıp açılır, son içeriğin kaldığı ve kendiliğinden düzeldiği görülür |
@@ -302,23 +322,35 @@ node --no-warnings --experimental-strip-types --test src/lib/tv/*.test.ts
 
 `next dev` ve `next build` aynı anda çalıştırılmaz, README'ye göre `.next` klasörünü bozabilir.
 
-## 10. TV-02 sonucu ve sonraki kararlar
+## 10. Sonuçlar ve bekleyen kararlar
 
-TV-02, Menu Only modunu canlı menüyle çalıştırır. Veritabanına ve Cloudinary'ye yazılmadı.
+Veritabanına ve Cloudinary'ye yazılmadı. Kaydetme, gerçek menünün kopyasını bellekte tutan yerel sahte veritabanında denendi.
 
-| Kontrol | Sonuç |
+| TV-03 kontrolü | Sonuç |
 |---|---|
-| QR menüyle karşılaştırma | 108 ürün, aynı sıra, ad ve fiyatlar |
-| 1280×720, 1920×1080, 3840×2160 | Taşma ve kaydırma çubuğu yok |
-| 960×540, 2x yoğunluk (Android TV'de sık görülen görünüm) | Taşma yok |
-| Fiyat değişikliği | Sayfa sayacı sıfırlanmadan yansır |
-| Kesinti, bir saat sınırı, toparlanma | Beklendiği gibi |
-| Sürekli farklı sürüm bildiren sunucu | Tek yenileme |
+| 28 saniye izleme | 111 metin öğesinin tamamı aynı yerde, fotoğraflar değişti |
+| Yayın sırasında fiyat değişikliği | Yeni fiyat göründü, satırlar kaymadı |
+| Üç şablon, 1920×1080 ve 3840×2160 | Taşma yok |
+| Sekiz farklı içerik ve boyut seçimi, 1280×720 | Taşma yok |
+| Bozuk görsel | Atlandı, menü etkilenmedi |
+| Yetki | Girişsiz ve admin olmayan kullanıcı reddedildi |
+| Kaydetme | Yalnızca `tv_config:main` yazıldı, açık TV yaklaşık 20 saniyede güncellendi |
+| Kaydedilmemiş değişiklik, başarısız kayıt | TV'yi etkilemedi |
+| QR menü ve canlı menü verisi | Değişmedi |
 
-| Karar | Ne zaman gerekli | Öneri |
-|---|---|---|
-| Test için veritabanına yazma izni | TV-03 öncesi | Canlı TV'yi etkilemeyen tek bir `tv_config:dev` satırı |
-| Cloudinary'ye deneme dosyası yükleme izni | TV-04 öncesi | Tek küçük animasyonlu dosya |
+GIF ve Animated WebP panonun içinde henüz denenmedi, bu TV-04'ün işidir.
+
+| Karar | Ne zaman gerekli |
+|---|---|
+| Pano tasarımının onayı | Şimdi |
+| Gerçek veritabanında bir kaydetme denemesi | Tasarım onayından sonra |
+| Cloudinary'ye tek deneme dosyası yükleme | TV-04 başında |
+
+**Ayrı bakım işleri (TV kapsamı dışında):**
+
+- Genel sitede marka yazı tipleri yüklenmiyor (`globals.css` değişkenleri eziyor).
+- `/qr-menu` sayfasında React hydration uyarıları var. Canlı sitede de görülüyor.
+- Çerez bildirimi, kapatılana kadar admin sayfalarının alt kısmını örtüyor.
 
 ## Kaynaklar
 

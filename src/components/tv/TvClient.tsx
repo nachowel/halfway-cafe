@@ -3,13 +3,16 @@
 import { useEffect, useMemo, useState } from "react";
 
 import TvStage from "@/components/tv/TvStage";
-import { buildTvMenuPages } from "@/lib/tv/tv-menu-pages";
+import { buildTvBoard } from "@/lib/tv/tv-board";
+import { DEFAULT_TV_CONFIG } from "@/lib/tv/tv-config";
 import {
   createTvSync,
   shouldReloadForVersion,
   type TvState,
   type TvSyncSnapshot,
 } from "@/lib/tv/tv-sync";
+import { getTvTheme } from "@/lib/tv/tv-theme";
+import styles from "./TvClient.module.css";
 
 const REQUEST_TIMEOUT_MS = 10_000;
 const RELOAD_KEY = "halfway_tv_reloaded_for";
@@ -51,7 +54,6 @@ export default function TvClient({
     state: initialState,
     connectionLost: false,
   });
-  const [pageIndex, setPageIndex] = useState(0);
 
   useEffect(() => {
     let loadedVersion = initialState?.version ?? "";
@@ -77,32 +79,20 @@ export default function TvClient({
     };
   }, [initialState]);
 
-  const pages = useMemo(
-    () => (state ? buildTvMenuPages(state.categories, state.config) : []),
+  const config = state?.config ?? DEFAULT_TV_CONFIG;
+  const board = useMemo(
+    () => (state ? buildTvBoard(state.categories, state.photos, state.config) : null),
     [state],
   );
-  const pageCount = pages.length;
-  const pageSeconds = state?.config.menuPageSeconds ?? 0;
-  const activeIndex = pageCount > 0 ? pageIndex % pageCount : 0;
-
-  // Depends on counts, not content, so a price update never restarts the page.
-  useEffect(() => {
-    if (pageCount < 2) return;
-    const id = setTimeout(
-      () => setPageIndex((activeIndex + 1) % pageCount),
-      pageSeconds * 1000,
-    );
-    return () => clearTimeout(id);
-  }, [activeIndex, pageCount, pageSeconds]);
 
   return (
-    <TvStage
-      connectionLost={connectionLost}
-      logoSrc={logoSrc}
-      page={pages[activeIndex] ?? null}
-      pageCount={pageCount}
-      pageIndex={activeIndex}
-      showQr={state?.config.showQr ?? true}
-    />
+    <main className={styles.screen} style={{ background: getTvTheme(config).rail }}>
+      <TvStage
+        board={board}
+        config={config}
+        connectionLost={connectionLost}
+        logoSrc={logoSrc}
+      />
+    </main>
   );
 }
