@@ -5,8 +5,9 @@ import {
   TV_BOARD,
   type TvBoard,
   type TvBoardBlock,
+  type TvBoardCard,
+  type TvBoardColumn,
   type TvBoardItem,
-  type TvBoardZone,
 } from "@/lib/tv/tv-board";
 import type { TvConfig } from "@/lib/tv/tv-config";
 import { getTvTheme } from "@/lib/tv/tv-theme";
@@ -28,10 +29,30 @@ function Prices({ item, labels }: { item: TvBoardItem; labels: TvBoardBlock["pri
   });
 }
 
-function Block({ block }: { block: TvBoardBlock }) {
+function Card({ card }: { card: TvBoardCard }) {
   return (
-    <section className={styles.block}>
-      <h2 className={styles.heading}>{block.name}</h2>
+    <li className={styles.card} data-tv-item={card.id}>
+      <div className={styles.cardTop}>
+        <TvPhotoSlot photos={card.photo ? [card.photo] : []} className={styles.cardPhoto} />
+        <div>
+          <p className={styles.cardName}>{card.name}</p>
+          <p className={styles.cardPrice}>{formatQrMenuPrice(card.prices[0].value)}</p>
+        </div>
+      </div>
+      {card.description ? <p className={styles.cardDescription}>{card.description}</p> : null}
+    </li>
+  );
+}
+
+function Block({ block, order }: { block: TvBoardBlock; order: number }) {
+  return (
+    <section data-tv-block={block.slug}>
+      <div className={styles.headingRow}>
+        <h2 className={styles.heading}>{block.name}</h2>
+        {block.photos.length > 0 ? (
+          <TvPhotoSlot photos={block.photos} order={order} className={styles.headingPhoto} />
+        ) : null}
+      </div>
       {block.note ? <p className={styles.note}>{block.note}</p> : null}
       {block.priceLabels.length > 0 ? (
         <div className={styles.labels} aria-hidden="true">
@@ -40,15 +61,15 @@ function Block({ block }: { block: TvBoardBlock }) {
           ))}
         </div>
       ) : null}
-      <div
-        className={`${styles.columns} ${block.priceLabels.length > 0 ? styles.table : ""}`}
-      >
-        {block.columns.map((items) => (
+      <div className={`${styles.lists} ${block.priceLabels.length > 0 ? styles.table : ""}`}>
+        {block.lists.map((items) => (
           <ul key={items[0].id}>
             {items.map((item) => (
               <li key={item.id} className={styles.row} data-tv-item={item.id}>
                 <div className={styles.line}>
-                  <span className={styles.name}>{item.name}</span>
+                  <span className={styles.name}>
+                    <span>{item.name}</span>
+                  </span>
                   <Prices item={item} labels={block.priceLabels} />
                 </div>
                 {item.description ? (
@@ -63,13 +84,27 @@ function Block({ block }: { block: TvBoardBlock }) {
   );
 }
 
-function Zone({ zone, order }: { zone: TvBoardZone; order: number }) {
+function Column({ column, order }: { column: TvBoardColumn; order: number }) {
   return (
-    <div className={styles.zone} style={{ "--spread": zone.rowSpread } as CSSProperties}>
-      {zone.blocks.map((block) => (
-        <Block key={block.slug} block={block} />
+    <div className={styles.column} style={{ "--spread": column.rowSpread } as CSSProperties}>
+      {column.blocks.map((block, index) => (
+        <Block key={block.slug} block={block} order={order + index} />
       ))}
-      {zone.photos ? <TvPhotoSlot photos={zone.photos} order={order} /> : null}
+      {column.strip ? (
+        <div
+          className={styles.strip}
+          style={{ height: `calc(var(--u) * ${column.strip.height})` }}
+        >
+          {column.strip.slots.map((photos, index) => (
+            <TvPhotoSlot
+              key={photos[0]}
+              photos={photos}
+              order={order + index + 2}
+              className={styles.stripPhoto}
+            />
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -99,12 +134,7 @@ export default function TvStage({
   logoSrc: string;
 }) {
   return (
-    <div
-      className={styles.stage}
-      style={stageVariables(config, board)}
-      data-template={config.template}
-      data-tv-stage
-    >
+    <div className={styles.stage} style={stageVariables(config, board)} data-tv-stage>
       {board ? (
         <>
           <div className={styles.header}>
@@ -112,31 +142,25 @@ export default function TvStage({
               // eslint-disable-next-line @next/next/no-img-element
               <img className={styles.logo} src={logoSrc} alt="" />
             ) : null}
-            <div>
-              <p className={styles.brandName}>Halfway Cafe</p>
-              <p className={styles.tagline}>Freshly made, every day</p>
-            </div>
+            <p className={styles.brandName}>Halfway Cafe</p>
             <p className={styles.allergens}>
               <strong>Allergies?</strong> Please speak to our staff before ordering.
             </p>
           </div>
 
           <div className={styles.body} data-tv-body>
-            <Zone zone={board.wide} order={2} />
-            <Zone zone={board.narrow} order={3} />
-          </div>
-
-          <div className={styles.rail}>
-            {board.railPhotos.map((photos, index) => (
-              <TvPhotoSlot key={index} photos={photos} order={index} />
-            ))}
-            {config.showQr ? (
-              <div className={styles.qr}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/images/tv/qr-menu.svg" alt="QR code for the Halfway Cafe menu" />
-                <p>Scan for full menu</p>
-              </div>
+            {board.cards.length > 0 ? (
+              <ul className={styles.cards}>
+                {board.cards.map((card) => (
+                  <Card key={card.id} card={card} />
+                ))}
+              </ul>
             ) : null}
+            <div className={styles.columns}>
+              {board.columns.map((column, index) => (
+                <Column key={column.blocks[0].slug} column={column} order={index} />
+              ))}
+            </div>
           </div>
         </>
       ) : (

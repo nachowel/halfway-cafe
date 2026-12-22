@@ -2,27 +2,28 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import type { AuthClaimSubject } from "../admin-auth-core.ts";
-import { TV_CONFIG_KEY, parseTvConfig } from "./tv-config.ts";
-import { saveTvConfigCore, type TvSettingRow } from "./tv-save-core.ts";
+import { parseTvConfig } from "./tv-config.ts";
+import { saveTvConfigsCore, type TvSettingRow } from "./tv-save-core.ts";
 
 const ADMIN: AuthClaimSubject = { app_metadata: { role: "halfway_admin" } };
+const INPUT = { "1": { template: "black" }, "2": { accent: "huge" }, "3": {} };
 
 async function save(
   input: unknown,
   user: AuthClaimSubject | null = ADMIN,
-  outcome: () => boolean = () => true,
+  outcome: (rows: TvSettingRow[]) => number = (rows) => rows.length,
 ) {
-  const rows: TvSettingRow[] = [];
-  const result = await saveTvConfigCore({
+  const writes: TvSettingRow[][] = [];
+  const result = await saveTvConfigsCore({
     input,
     getUser: async () => user,
-    write: async (row) => {
-      rows.push(row);
-      return outcome();
+    write: async (rows) => {
+      writes.push(rows);
+      return outcome(rows);
     },
     now: () => new Date("2026-01-02T03:04:05Z"),
   });
-  return { result, rows };
+  return { result, writes };
 }
 
 test("only a signed-in Halfway admin reaches the database", async () => {
@@ -32,34 +33,39 @@ test("only a signed-in Halfway admin reaches the database", async () => {
     { app_metadata: { role: "staff" } },
     { user_metadata: { role: "halfway_admin" } },
   ]) {
-    const { result, rows } = await save({ template: "dark" }, user);
+    const { result, writes } = await save(INPUT, user);
     assert.equal(result.ok, false);
-    assert.equal(rows.length, 0);
+    assert.equal(writes.length, 0);
   }
 });
 
-test("an admin saves corrected settings to the TV key only", async () => {
-  const { result, rows } = await save({ template: "dark", itemSize: "huge" });
+test("an admin saves corrected settings for all TVs in one write", async () => {
+  const { result, writes } = await save(INPUT);
   assert.ok(result.ok);
-  assert.equal(result.config.template, "dark");
-  assert.equal(result.config.itemSize, "m");
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].key, TV_CONFIG_KEY);
-  assert.equal(rows[0].updated_at, "2026-01-02T03:04:05.000Z");
-  assert.deepEqual(parseTvConfig(rows[0].value), result.config);
+  assert.equal(result.configs["1"].template, "black");
+  assert.equal(result.configs["2"].accent, "gold");
+  assert.equal(writes.length, 1);
+  assert.deepEqual(
+    writes[0].map((row) => row.key),
+    ["tv_config:1", "tv_config:2", "tv_config:3"],
+  );
+  assert.equal(writes[0][0].updated_at, "2026-01-02T03:04:05.000Z");
+  assert.deepEqual(parseTvConfig(writes[0][1].value, "2"), result.configs["2"]);
 });
 
-test("invalid input is refused instead of resetting the TV to defaults", async () => {
-  for (const input of [null, "dark", [], undefined]) {
-    const { result, rows } = await save(input);
+test("invalid or incomplete input is refused instead of resetting a TV", async () => {
+  for (const input of [null, "black", [], undefined, {}, { "1": {}, "2": {} }, { ...INPUT, "3": [] }]) {
+    const { result, writes } = await save(input);
     assert.equal(result.ok, false);
-    assert.equal(rows.length, 0);
+    assert.equal(writes.length, 0);
   }
 });
 
-test("a filtered or failed write is reported as not saved", async () => {
-  assert.equal((await save({}, ADMIN, () => false)).result.ok, false);
-  const failed = await save({}, ADMIN, () => {
+test("a filtered, partial or failed write is reported as not saved", async () => {
+  for (const stored of [0, 2]) {
+    assert.equal((await save(INPUT, ADMIN, () => stored)).result.ok, false);
+  }
+  const failed = await save(INPUT, ADMIN, () => {
     throw new Error("secret database detail");
   });
   assert.ok(!failed.result.ok && !failed.result.error.includes("secret"));

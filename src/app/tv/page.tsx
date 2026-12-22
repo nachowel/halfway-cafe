@@ -1,33 +1,8 @@
-import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
-import TvClient from "@/components/tv/TvClient";
-import { tvFontClassName } from "@/components/tv/tv-fonts";
-import { resolveRequiredPublicImage } from "@/lib/public-images.server";
-import { getTvState } from "@/lib/tv/tv-state.server";
-
+// A prerendered redirect is served without a Location header.
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "TV Menu",
-  robots: {
-    index: false,
-    follow: false,
-    googleBot: { index: false, follow: false },
-  },
-  alternates: { canonical: null },
-};
-
-export default async function TvPage() {
-  const initialState = await getTvState();
-  const logo = resolveRequiredPublicImage("Hero/icon-logo.png", "logo");
-
-  return (
-    <div className={tvFontClassName}>
-      {/* Google's opt-out flag, set before the deferred analytics tag loads. */}
-      <script
-        dangerouslySetInnerHTML={{ __html: 'window["ga-disable-G-3PK8FCF09E"]=true;' }}
-      />
-      <TvClient initialState={initialState} logoSrc={logo.src} />
-    </div>
-  );
+export default function TvIndexPage() {
+  redirect("/tv/1");
 }

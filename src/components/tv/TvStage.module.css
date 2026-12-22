@@ -1,106 +1,159 @@
-/* One --u is one pixel of the 1920x1080 design, so 720p, 1080p, 4K and the
-   admin preview share one layout. The --m-* and --b-* sizes come from
+/* One --u is one pixel of the 1920x1080 design, so 1080p, 4K and the admin
+   preview share one layout. The --m-* and --b-* sizes come from
    lib/tv/tv-board.ts, which uses them to fit the text, and the --tv-* colours
    from lib/tv/tv-theme.ts. */
 .stage {
   position: relative;
-  display: grid;
-  grid-template: calc(var(--u) * var(--b-header)) minmax(0, 1fr) / minmax(0, 1fr) calc(
-      var(--u) * var(--b-rail)
-    );
+  display: flex;
+  flex-direction: column;
   width: calc(var(--u) * 1920);
   height: calc(var(--u) * 1080);
   overflow: hidden;
   background: var(--tv-background);
   color: var(--tv-text);
-  font-family: var(--font-inter), sans-serif;
-  line-height: 1.2;
+  font-family: var(--font-tv), sans-serif;
+  font-weight: 500;
+  line-height: 1.15;
   text-align: left;
 }
 
 .header {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
-  gap: calc(var(--u) * 24);
+  gap: calc(var(--u) * 14);
+  height: calc(var(--u) * var(--b-header));
   padding: 0 calc(var(--u) * var(--b-paddingX));
-  border-bottom: calc(var(--u) * 6) solid var(--tv-line);
-  background: var(--tv-rail);
-  color: var(--tv-railText);
+  background: var(--tv-panel);
 }
 
 .logo {
-  width: calc(var(--u) * 92);
-  height: calc(var(--u) * 92);
-  border-radius: calc(var(--u) * 14);
+  width: calc(var(--u) * 44);
+  height: calc(var(--u) * 44);
+  border-radius: calc(var(--u) * 8);
   object-fit: contain;
 }
 
 .brandName {
-  font-family: var(--font-playfair), serif;
-  font-size: calc(var(--u) * 52);
+  font-size: calc(var(--u) * 34);
   font-weight: 700;
-  line-height: 1.05;
-}
-
-.tagline {
-  color: var(--tv-railAccent);
-  font-size: calc(var(--u) * 23);
 }
 
 .allergens {
   margin-left: auto;
-  max-width: calc(var(--u) * 330);
-  font-size: calc(var(--u) * 21);
-  line-height: 1.35;
-  text-align: right;
+  color: var(--tv-muted);
+  font-size: calc(var(--u) * 24);
+}
+
+.allergens strong {
+  color: var(--tv-note);
 }
 
 .body {
-  display: grid;
-  /* The wide area holds two columns and the gap between them. */
-  grid-template-columns:
-    calc(
-      (100% - var(--u) * 2 * var(--b-columnGap)) / 3 * 2 + var(--u) * var(--b-columnGap)
-    )
-    minmax(0, 1fr);
-  gap: calc(var(--u) * var(--b-columnGap));
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   min-height: 0;
-  padding: calc(var(--u) * var(--b-paddingY)) calc(var(--u) * var(--b-paddingX));
+  padding: calc(var(--u) * var(--b-paddingTop)) calc(var(--u) * var(--b-paddingX))
+    calc(var(--u) * var(--b-paddingBottom));
 }
 
-.zone {
+.cards {
+  display: grid;
+  flex-shrink: 0;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: calc(var(--u) * var(--b-cardGap));
+  margin-bottom: calc(var(--u) * var(--b-cardsMargin));
+}
+
+.card {
+  padding: calc(var(--u) * var(--b-cardPadding));
+  border-radius: calc(var(--u) * 12);
+  background: var(--tv-panel);
+}
+
+.cardTop {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 10);
+}
+
+.cardName {
+  color: var(--tv-heading);
+  font-size: calc(var(--u) * 25);
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+.cardPrice {
+  margin-top: calc(var(--u) * 4);
+  color: var(--tv-price);
+  font-size: calc(var(--u) * 38);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.cardDescription {
+  margin-top: calc(var(--u) * 6);
+  font-size: calc(var(--u) * var(--b-cardDescription));
+  line-height: calc(var(--u) * var(--b-cardDescriptionLine));
+}
+
+.columns {
+  display: grid;
+  flex: 1;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: calc(var(--u) * var(--b-columnGap));
+  min-height: 0;
+}
+
+.column {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: calc(var(--u) * var(--m-blockGap));
-  min-width: 0;
   min-height: 0;
 }
 
-.heading {
-  height: calc(var(--u) * var(--m-headingBox));
-  margin-bottom: calc(var(--u) * var(--m-headingGap));
-  overflow: hidden;
-  border-bottom: calc(var(--u) * 4) solid var(--tv-line);
-  color: var(--tv-heading);
-  font-family: var(--font-playfair), serif;
-  font-size: calc(var(--u) * var(--m-heading));
-  font-weight: 700;
-  line-height: calc(var(--u) * (var(--m-headingBox) - 8));
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.column + .column::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--u) * var(--b-columnGap) / -2);
+  width: calc(var(--u) * 2);
+  background: var(--tv-rule);
+  content: "";
 }
 
-.stage[data-template="dark"] :is(.heading, .brandName) {
-  font-family: var(--font-inter), sans-serif;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+.headingRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--u) * var(--b-headingGap));
+  height: calc(var(--u) * var(--m-headingBox));
+  margin-bottom: calc(var(--u) * var(--m-headingMargin));
+}
+
+.heading {
+  overflow: hidden;
+  color: var(--tv-heading);
+  font-family: inherit;
+  font-size: calc(var(--u) * var(--m-heading));
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .note {
   height: calc(var(--u) * var(--m-noteBox));
   overflow: hidden;
-  color: var(--tv-muted);
-  font-size: calc(var(--u) * var(--m-note));
+  color: var(--tv-note);
+  font-size: calc(var(--u) * var(--m-description));
   line-height: calc(var(--u) * var(--m-noteBox));
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -110,8 +163,8 @@
   display: flex;
   justify-content: flex-end;
   height: calc(var(--u) * var(--m-tableLabelBox));
-  color: var(--tv-muted);
-  font-size: calc(var(--u) * var(--m-tableLabel));
+  color: var(--tv-note);
+  font-size: calc(var(--u) * var(--m-description));
   font-weight: 700;
   line-height: calc(var(--u) * var(--m-tableLabelBox));
 }
@@ -121,28 +174,18 @@
   text-align: right;
 }
 
-.columns {
+.lists {
   display: flex;
-  gap: calc(var(--u) * var(--b-columnGap));
+  gap: calc(var(--u) * var(--m-listGap));
 }
 
-.columns ul {
+.lists ul {
   flex: 1 1 0;
   min-width: 0;
 }
 
 .row {
-  position: relative;
   padding: calc(var(--u) * (var(--m-rowPadding) + var(--spread)) / 2) 0;
-}
-
-/* Drawn inside the row, so the rule adds no height. */
-.row::after {
-  position: absolute;
-  inset: auto 0 0;
-  height: calc(var(--u) * 1.5);
-  background: var(--tv-rule);
-  content: "";
 }
 
 .line {
@@ -150,20 +193,32 @@
 }
 
 .name {
+  display: flex;
   flex: 1;
   min-width: 0;
   font-size: calc(var(--u) * var(--m-name));
-  font-weight: 700;
+  font-weight: 600;
   line-height: calc(var(--u) * var(--m-nameLine));
+}
+
+/* Dots lead the eye from the name to its price. */
+.name::after {
+  flex: 1;
+  align-self: flex-end;
+  height: calc(var(--u) * var(--m-name) * 0.36);
+  margin: 0 calc(var(--u) * var(--b-leaderAfter)) 0 calc(var(--u) * var(--b-leaderBefore));
+  background: radial-gradient(circle, var(--tv-rule) 32%, transparent 38%) left top /
+    calc(var(--u) * 12) calc(var(--u) * 6) repeat-x;
+  content: "";
 }
 
 .price {
   flex-shrink: 0;
   width: calc(var(--u) * var(--m-priceColumn));
   color: var(--tv-price);
-  font-size: calc(var(--u) * var(--m-price));
+  font-size: calc(var(--u) * var(--m-name));
   font-variant-numeric: tabular-nums;
-  font-weight: 800;
+  font-weight: 700;
   line-height: calc(var(--u) * var(--m-nameLine));
   text-align: right;
   white-space: nowrap;
@@ -171,7 +226,10 @@
 
 .table .price {
   width: calc(var(--u) * var(--m-tablePriceColumn));
-  font-size: calc(var(--u) * var(--m-tablePrice));
+}
+
+.table .row:nth-child(odd) {
+  background: linear-gradient(90deg, transparent, var(--tv-panel) 30%);
 }
 
 .description {
@@ -180,28 +238,17 @@
   line-height: calc(var(--u) * var(--m-descriptionLine));
 }
 
-.rail {
-  grid-area: 1 / 2 / 3 / 3;
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--u) * 6);
-  min-height: 0;
-  border-left: calc(var(--u) * 6) solid var(--tv-line);
-  background: var(--tv-line);
-}
-
 .photo {
   position: relative;
-  flex: 1 1 0;
-  min-height: 0;
+  flex-shrink: 0;
   overflow: hidden;
-  background: var(--tv-stripe);
+  background: #fff;
   /* Movement inside can never affect the layout outside. */
   contain: strict;
 }
 
-.zone .photo {
-  border-radius: calc(var(--u) * 14);
+.photo[data-empty="true"] {
+  visibility: hidden;
 }
 
 .photo img {
@@ -211,48 +258,41 @@
   height: 100%;
   object-fit: cover;
   opacity: 0;
-  transition: opacity 1.4s ease-in-out;
-  animation: tvPhotoDrift 22s ease-in-out infinite alternate;
-  will-change: transform, opacity;
+  transition: opacity 1.2s ease-in-out;
 }
 
 .photo img[data-active="true"] {
   opacity: 1;
 }
 
-@keyframes tvPhotoDrift {
-  from {
-    transform: scale(1.02);
-  }
-  to {
-    transform: scale(1.16) translate(1.5%, -1.5%);
-  }
+.cardPhoto {
+  width: calc(var(--u) * var(--b-cardPhoto));
+  height: calc(var(--u) * var(--b-cardPhoto));
+  border-radius: 50%;
 }
 
-.qr {
+.headingPhoto {
+  width: calc(var(--u) * var(--m-headingPhoto));
+  height: calc(var(--u) * var(--m-headingBox));
+  border-radius: calc(var(--u) * 10);
+}
+
+.strip {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: calc(var(--u) * 24) 0 calc(var(--u) * 18);
-  background: var(--tv-rail);
+  flex-shrink: 0;
+  gap: calc(var(--u) * 14);
+  margin-top: auto;
 }
 
-.qr img {
-  width: calc(var(--u) * 216);
-  height: calc(var(--u) * 216);
+.stripPhoto {
+  flex: 1;
+  height: 100%;
   border-radius: calc(var(--u) * 12);
 }
 
-.qr p {
-  margin-top: calc(var(--u) * 12);
-  color: var(--tv-railAccent);
-  font-size: calc(var(--u) * 25);
-  font-weight: 700;
-}
-
 .message {
-  grid-area: 1 / 1 / 3 / 3;
   display: flex;
+  flex: 1;
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -261,24 +301,24 @@
 
 .message h2 {
   color: var(--tv-heading);
+  font-family: inherit;
   font-size: calc(var(--u) * 84);
 }
 
 .message p {
-  max-width: calc(var(--u) * 1000);
   margin-top: calc(var(--u) * 28);
-  color: var(--tv-muted);
   font-size: calc(var(--u) * 38);
 }
 
 .notice {
   position: absolute;
-  bottom: calc(var(--u) * 4);
-  left: calc(var(--u) * 40);
-  padding: calc(var(--u) * 2) calc(var(--u) * 14);
+  top: calc(var(--u) * 14);
+  left: 50%;
+  padding: calc(var(--u) * 4) calc(var(--u) * 18);
   border-radius: calc(var(--u) * 8);
-  background: #8a5f12;
+  background: #8a4a12;
   color: #fff;
-  font-size: calc(var(--u) * 18);
+  font-size: calc(var(--u) * 22);
   font-weight: 600;
+  transform: translateX(-50%);
 }

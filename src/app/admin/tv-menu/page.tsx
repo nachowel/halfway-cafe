@@ -1,10 +1,10 @@
 import TvMenuManager from "@/components/admin/tv/TvMenuManager";
 import { tvFontClassName } from "@/components/tv/tv-fonts";
 import { resolveRequiredPublicImage } from "@/lib/public-images.server";
-import { getTvState } from "@/lib/tv/tv-state.server";
+import { getTvAdminState } from "@/lib/tv/tv-state.server";
 
 export default async function TvMenuAdminPage() {
-  const state = await getTvState();
+  const state = await getTvAdminState();
 
   // Never open the editor on defaults after a failed read: saving would
   // overwrite the settings that could not be loaded.
@@ -30,7 +30,7 @@ export default async function TvMenuAdminPage() {
     <TvMenuManager
       categories={state.categories}
       fontClassName={tvFontClassName}
-      initialConfig={state.config}
+      initialConfigs={state.configs}
       photos={state.photos}
       logoSrc={resolveRequiredPublicImage("Hero/icon-logo.png", "logo").src}
     />

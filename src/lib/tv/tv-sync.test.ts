@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { DEFAULT_TV_CONFIG } from "./tv-config.ts";
+import { defaultTvConfig } from "./tv-config.ts";
 import {
   TV_MAX_STALE_MS,
   TV_POLL_MS,
@@ -17,7 +17,7 @@ function state(name = "Drinks", version = "v1"): TvState {
   return {
     status: "ready",
     version,
-    config: DEFAULT_TV_CONFIG,
+    config: defaultTvConfig("3"),
     categories: [{ id: "1", name, slug: "drinks", sortOrder: 0, products: [] }],
     photos: {},
   };
@@ -122,7 +122,9 @@ test("stopping cancels polling", async () => {
 
 test("only complete ready payloads are accepted", () => {
   assert.equal(isTvState(state()), true);
-  assert.equal(isTvState({ ...state(), categories: [] }), false);
+  assert.equal(isTvState({ ...state(), categories: [] }), true, "a TV may be left empty");
+  assert.equal(isTvState({ ...state(), categories: undefined }), false);
+  assert.equal(isTvState({ ...state(), photos: null }), false);
   assert.equal(isTvState("<html>"), false);
 });
 

@@ -3,26 +3,26 @@
 import { revalidatePath } from "next/cache";
 
 import { createServerComponentClient } from "@/lib/supabase-server";
-import { saveTvConfigCore, type TvSaveResult } from "@/lib/tv/tv-save-core";
+import { saveTvConfigsCore, type TvSaveResult } from "@/lib/tv/tv-save-core";
 
-export async function saveTvConfig(input: unknown): Promise<TvSaveResult> {
+export async function saveTvConfigs(input: unknown): Promise<TvSaveResult> {
   const supabase = await createServerComponentClient();
 
-  const result = await saveTvConfigCore({
+  const result = await saveTvConfigsCore({
     input,
     getUser: async () => {
-      const result = await supabase?.auth.getUser();
-      return result?.data.user ?? null;
+      const response = await supabase?.auth.getUser();
+      return response?.data.user ?? null;
     },
-    write: async (row) => {
-      if (!supabase) return false;
-      // Selecting the row back catches a write that RLS silently filtered out.
+    write: async (rows) => {
+      if (!supabase) return 0;
+      // Selecting the rows back catches a write that RLS silently filtered out.
       const { data, error } = await supabase
         .from("site_settings")
-        .upsert(row, { onConflict: "key" })
+        .upsert(rows, { onConflict: "key" })
         .select("key");
       if (error) console.error("TV settings save failed:", error.code);
-      return !error && data.length === 1;
+      return error ? 0 : data.length;
     },
   });
 

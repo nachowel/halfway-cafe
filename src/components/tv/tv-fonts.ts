@@ -1,17 +1,11 @@
-import { Inter, Playfair_Display } from "next/font/google";
+import { Barlow_Semi_Condensed } from "next/font/google";
 
-// globals.css overrides the root font variables with plain family names, so TV
-// screens apply the loaded fonts on their own wrapper.
-const playfair = Playfair_Display({
+/** A narrow face, so names can be larger in the same column. */
+const barlow = Barlow_Semi_Condensed({
   subsets: ["latin"],
-  variable: "--font-playfair",
+  weight: ["500", "600", "700"],
+  variable: "--font-tv",
   display: "swap",
 });
 
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-});
-
-export const tvFontClassName = `${playfair.variable} ${inter.variable}`;
+export const tvFontClassName = barlow.variable;

@@ -4,7 +4,13 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { useState } from "react";
 
 import type { QrMenuCategory } from "@/lib/qr-menu-data";
-import { moveKey, type TvConfig } from "@/lib/tv/tv-config";
+import {
+  TV_SCREEN_IDS,
+  moveKey,
+  type TvConfig,
+  type TvConfigs,
+  type TvScreenId,
+} from "@/lib/tv/tv-config";
 import { arrangeTvCategories } from "@/lib/tv/tv-board";
 import { Panel, Toggle } from "./controls";
 
@@ -79,13 +85,18 @@ function VisibilityBox({
 
 export default function TvContentPanel({
   categories,
-  config,
+  configs,
+  screen,
+  toggleCategory,
   update,
 }: {
   categories: QrMenuCategory[];
-  config: TvConfig;
+  configs: TvConfigs;
+  screen: TvScreenId;
+  toggleCategory: (slug: string, visible: boolean) => void;
   update: (changes: Partial<TvConfig>) => void;
 }) {
+  const config = configs[screen];
   const [openSlug, setOpenSlug] = useState<string | null>(null);
   const arranged = arrangeTvCategories(categories, config);
   const chosen = arranged
@@ -107,12 +118,15 @@ export default function TvContentPanel({
     <div className="space-y-4">
       <Panel
         title="Categories and products"
-        hint="Tick what this TV shows. Names and prices always come from the live menu."
+        hint="Tick a category to show it on this TV. It moves here from any other TV. Names and prices always come from the live menu."
       >
         <ul className="space-y-2">
           {arranged.map((category, index) => {
             const visible = config.categorySlugs.includes(category.slug);
-            const open = openSlug === category.slug;
+            const open = visible && openSlug === category.slug;
+            const otherTv = TV_SCREEN_IDS.find((id) =>
+              configs[id].categorySlugs.includes(category.slug),
+            );
             const shown = category.products.filter(
               (product) => !config.hiddenItemIds.includes(product.id),
             ).length;
@@ -123,15 +137,12 @@ export default function TvContentPanel({
                   <VisibilityBox
                     name={category.name}
                     visible={visible}
-                    onChange={(next) =>
-                      update({
-                        categorySlugs: withKey(config.categorySlugs, category.slug, next),
-                      })
-                    }
+                    onChange={(next) => toggleCategory(category.slug, next)}
                   />
                   <button
                     type="button"
                     aria-expanded={open}
+                    disabled={!visible}
                     onClick={() => setOpenSlug(open ? null : category.slug)}
                     className="min-h-11 min-w-0 flex-1 text-left"
                   >
@@ -143,8 +154,16 @@ export default function TvContentPanel({
                       {category.name}
                     </span>
                     <span className="block text-xs text-neutral-600">
-                      {shown} of {category.products.length} products ·{" "}
-                      <span className="underline">{open ? "Close" : "Edit"}</span>
+                      {visible ? (
+                        <>
+                          {shown} of {category.products.length} products ·{" "}
+                          <span className="underline">{open ? "Close" : "Edit"}</span>
+                        </>
+                      ) : otherTv ? (
+                        `On TV ${otherTv}`
+                      ) : (
+                        "Not on any TV"
+                      )}
                     </span>
                   </button>
                   {visible ? (
@@ -214,10 +233,10 @@ export default function TvContentPanel({
             onChange={(showDescriptions) => update({ showDescriptions })}
           />
           <Toggle
-            label="QR code"
-            hint="Opens the full menu on a customer's phone."
-            checked={config.showQr}
-            onChange={(showQr) => update({ showQr })}
+            label="Photo cards"
+            hint="Shows the first 7 products of the first category with their photos."
+            checked={config.showPhotoCards}
+            onChange={(showPhotoCards) => update({ showPhotoCards })}
           />
           <Toggle
             label="Logo"

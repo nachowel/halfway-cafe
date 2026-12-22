@@ -2,45 +2,62 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  DEFAULT_TV_CONFIG,
+  TV_SCREEN_IDS,
   applyOrder,
+  defaultTvConfig,
+  isTvScreenId,
   moveKey,
   normalizeTvConfig,
   parseTvConfig,
+  tvConfigKey,
 } from "./tv-config.ts";
 
-test("missing or broken settings fall back to the default board", () => {
-  assert.equal(DEFAULT_TV_CONFIG.showDescriptions, true);
-  assert.deepEqual(parseTvConfig(null), DEFAULT_TV_CONFIG);
-  assert.deepEqual(parseTvConfig("{broken"), DEFAULT_TV_CONFIG);
-  assert.deepEqual(parseTvConfig("null"), DEFAULT_TV_CONFIG);
+test("each TV has its own key and no category starts on two TVs", () => {
+  assert.equal(new Set(TV_SCREEN_IDS.map(tvConfigKey)).size, 3);
+  const slugs = TV_SCREEN_IDS.flatMap((screen) => defaultTvConfig(screen).categorySlugs);
+  assert.equal(slugs.length, 11);
+  assert.equal(new Set(slugs).size, 11);
+  assert.ok(isTvScreenId("3"));
+  for (const value of ["0", "4", "main", 1, null, "toString"]) assert.ok(!isTvScreenId(value));
+});
+
+test("missing or broken settings fall back to that TV's own default", () => {
+  for (const screen of TV_SCREEN_IDS) {
+    for (const value of [null, undefined, "", "{broken", "null"]) {
+      assert.deepEqual(parseTvConfig(value, screen), defaultTvConfig(screen));
+    }
+  }
 });
 
 test("valid settings are kept and unsafe values are corrected", () => {
   assert.deepEqual(
-    normalizeTvConfig({
-      categorySlugs: ["drinks", "drinks", 4, "", "x".repeat(101)],
-      hiddenItemIds: "tea",
-      template: "dark",
-      accent: "url(evil)",
-      headingSize: "l",
-      showQr: false,
-      showDescriptions: "no",
-      unknown: true,
-    }),
+    normalizeTvConfig(
+      {
+        categorySlugs: ["drinks", "drinks", 4, "", "x".repeat(101)],
+        hiddenItemIds: "tea",
+        template: "black",
+        accent: "url(evil)",
+        showLogo: false,
+        showDescriptions: "no",
+        unknown: true,
+      },
+      "1",
+    ),
     {
-      ...DEFAULT_TV_CONFIG,
+      ...defaultTvConfig("1"),
       categorySlugs: ["drinks"],
-      template: "dark",
-      headingSize: "l",
-      showQr: false,
+      template: "black",
+      showLogo: false,
     },
   );
 });
 
 test("settings survive being stored and read back", () => {
-  const config = normalizeTvConfig({ itemOrder: ["b", "a"], categorySlugs: [], itemSize: "l" });
-  assert.deepEqual(parseTvConfig(JSON.stringify(config)), config);
+  const config = normalizeTvConfig(
+    { itemOrder: ["b", "a"], categorySlugs: [], showPhotoCards: true },
+    "2",
+  );
+  assert.deepEqual(parseTvConfig(JSON.stringify(config), "2"), config);
 });
 
 test("ordering puts listed entries first and moves stop at the ends", () => {

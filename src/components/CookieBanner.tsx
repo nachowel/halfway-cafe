@@ -32,7 +32,7 @@ export default function CookieBanner() {
     setVisible(false);
   }
 
-  if (!visible || pathname === "/tv") return null;
+  if (!visible || pathname.startsWith("/tv/")) return null;
 
   return (
     <div

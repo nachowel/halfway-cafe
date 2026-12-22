@@ -6,7 +6,7 @@ Son güncelleme: 22 Aralık 2026
 |---|---|
 | TV-01 Analiz ve plan | Onaylandı |
 | TV-02 Temel yayın | Tamamlandı. Sayfalama ve rotasyonu TV-03'te kaldırıldı |
-| TV-03 Sabit menü panosu ve yönetim paneli | Yerelde hazır, işletme sahibinin tasarım onayı bekleniyor |
+| TV-03 Üç ekranlı sabit menü ve yönetim paneli | Yerelde hazır, işletme sahibinin tasarım onayı bekleniyor |
 | TV-04 Hareketli görsel yükleme | Başlamadı |
 | TV-05 Gerçek cihaz ve yayına hazırlık | Başlamadı |
 
@@ -14,21 +14,22 @@ Bölüm 1–4, TV-01 sırasındaki durumu anlatır. Aşağıdaki kesin gereksini
 
 ## Kesin işletme gereksinimleri
 
-İşletme sahibinin 22 Aralık 2026 tarihli düzeltmesi:
+İşletme sahibinin 22 Aralık 2026 tarihli iki düzeltmesi:
 
-- TV, **sabit bir dijital menü panosudur**. Kategoriler, ürün adları, açıklamalar, fiyatların yeri ve kolonlar yerinde kalır.
-- Menü sayfa değiştirmez, kategoriler dönmez. Reklam veya promosyon menünün tamamını kapatmaz.
-- Hareket eden tek şey, tasarımdaki belirli alanlara yerleştirilen yemek görselleridir (GIF, Animated WebP, CSS animasyonu). Bu hareket metni, fiyatı ve yerleşimi etkilemez.
-- Hangi kategori ve ürünlerin görüneceği admin panelinden seçilir. 108 ürünün tek ekrana sığması gerekmez. **Sığmayan içerik başka sayfaya bölünmez.**
-- Her televizyonun kendi sabit içeriği olabilmelidir.
-- Fiyatlar canlı menüden gelmeye devam eder. Sabit olan fiyatın kendisi değil, ekrandaki yeridir.
+- **Üç yatay televizyon vardır:** TV 1 85 inç, TV 2 ve TV 3 43 inç. Üçü birlikte bütün aktif ürünleri aynı anda ve sürekli gösterir.
+- Her TV **sabit bir dijital menü panosudur**. Kategoriler, ürün adları, açıklamalar, fiyatların yeri ve kolonlar yerinde kalır. Hiçbir TV sayfa değiştirmez, reklam veya promosyon menünün tamamını kapatmaz.
+- **Önce içerik gelir.** Ekranın yaklaşık %85–90'ı menü bilgisine ayrılır. Büyük dekoratif görsel, büyük logo ve gereksiz boşluk yoktur. Zemin koyu, kontrast yüksek, fiyatlar belirgin ve hizalıdır.
+- Hareket eden tek şey küçük yemek fotoğrafı alanlarıdır. GIF ve Animated WebP daha sonra bu alanlara eklenir. Hareket metni, fiyatı ve yerleşimi etkilemez.
+- **TV tasarımlarında QR kod yoktur.**
+- Her TV'nin kendi yayın adresi ve admin panelinden değiştirilebilen kendi menü dağılımı vardır.
+- Fiyatlar canlı menüden gelir. Veritabanında olmayan ürün veya fiyat kendiliğinden oluşturulmaz, işletme sahibine raporlanır.
 
 ## Özet
 
 - **TV-02 bu mimariyle tamamlandı.** Yeni tablo, migration, npm paketi veya Firebase gerekmiyor.
 - **Fiyatlar tek kaynaktan gelir.** TV, QR menünün kullandığı `getQrMenuData()` fonksiyonunu kullanır. Admin panelindeki fiyat değişikliği en geç yaklaşık 20 saniyede TV'ye yansır.
-- **Menü tek ekrandır.** Sayfalama, rotasyon ve tam ekran slayt modları yoktur (bölüm 5.4).
-- **Ayarlar `site_settings` tablosunda tek bir JSON satırı olarak durur.** Satır yokken TV varsayılan ayarlarla çalışır.
+- **108 ürün üç sabit ekrana dağılır:** TV 1'de 60, TV 2'de 23, TV 3'te 25. Sayfalama, rotasyon ve tam ekran slayt modları yoktur (bölüm 5.4).
+- **Her TV'nin ayarı `site_settings` tablosunda ayrı bir JSON satırıdır.** Satır yokken TV varsayılan dağılımla çalışır.
 - **Cami TV App'ten mantık alınır, bileşenler kopyalanmaz.** En değerli parçalar slayt sayacı, bozuk görselden kurtarma ve ekran ölçekleme mantığıdır. Üç davranış bilerek değiştirilir (bölüm 3).
 - **Yayın cihazı kararı verildi:** Android / Google TV üzerinde Fully Kiosk Browser (bölüm 5.8).
 - **Bekleyen onaylar:** pano tasarımı ve gerçek kaydetme denemesi (bölüm 10).
@@ -114,9 +115,9 @@ Planı etkileyen üç bulgu:
 
 1. **TV ayar modeli:** varsayılanlar, doğrulama ve bozuk JSON'a dayanıklılık.
 2. **TV durum adresi:** `GET /api/tv/state`. Ayar, menü, imzalı medya adresleri ve uygulama sürümünü tek yanıtta verir.
-3. **Pano yerleşimi:** seçilen ürünleri tek ekrana yerleştirir.
+3. **Pano yerleşimi:** her TV'nin ürünlerini kendi ekranına yerleştirir.
 4. **Görsel alanı:** yemek görsellerini sabit bir çerçeve içinde oynatır.
-5. **TV sahnesi:** hem `/tv` hem admin önizlemesi aynı bileşeni kullanır.
+5. **TV sahnesi:** hem `/tv/1`–`/tv/3` hem admin önizlemesi aynı bileşeni kullanır.
 6. **Admin sayfası:** `/admin/tv-menu`.
 7. **İmzalı medya yükleme:** tarayıcıdan doğrudan Cloudinary'ye.
 
@@ -126,11 +127,11 @@ Planı etkileyen üç bulgu:
 
 ```text
 Admin (telefon)
-  ├─ Ayarlar ── server action ──> site_settings ("tv_config:main")
+  ├─ Ayarlar ── server action ──> site_settings ("tv_config:1", "tv_config:2", "tv_config:3")
   └─ Görsel ─── sunucudan imza ─> tarayıcı ──> Cloudinary (halfway-cafe/tv/...)
 
 categories + menu_items ─┐
-site_settings ───────────┼─> /tv (ilk açılış) ve /api/tv/state (20 saniyede bir) ─> TV
+site_settings ───────────┼─> /tv/N (ilk açılış) ve /api/tv/state?screen=N (20 saniyede bir) ─> TV N
 Cloudinary imzalama ─────┘
 ```
 
@@ -145,23 +146,29 @@ Uygulanan model:
 ```ts
 interface TvConfig {
   schemaVersion: 1;
-  categorySlugs: string[];      // panodaki kategoriler, pano sırasıyla
+  categorySlugs: string[];      // bu TV'deki kategoriler, pano sırasıyla
   itemOrder: string[];          // yalnızca TV'ye özel ürün sırası
   hiddenItemIds: string[];
-  template: "green-gold" | "cream" | "dark";
+  template: "charcoal" | "green" | "black";
   accent: "gold" | "orange" | "green";
-  headingSize: "s" | "m" | "l";
-  itemSize: "s" | "m" | "l";
   showLogo: boolean;
   showDescriptions: boolean;
-  showQr: boolean;
+  showPhotoCards: boolean;      // ilk kategorinin ilk 7 ürünü fotoğraflı kart olur
 }
 ```
 
-- Kayıt yokken pano Breakfast, Omelettes ve Burgers kategorilerini gösterir (29 ürün).
-- Siteye eklenen yeni bir **kategori** TV'ye kendiliğinden gelmez. Seçili bir kategoriye eklenen yeni **ürün** ise görünür.
+Başlangıç dağılımı:
 
-**Birden fazla TV:** her TV kendi satırını kullanır (`tv_config:main`, `tv_config:bar`) ve `/tv?screen=bar` gibi kendi adresinden açılır. Tablo değişikliği gerekmez. Şu anda yalnızca `main` uygulanmıştır. İkinci ekran, pano tasarımı onaylandıktan sonra eklenir.
+| TV | Adres | Ayar anahtarı | Kategoriler | Ürün |
+|---|---|---|---|---|
+| TV 1, 85 inç | `/tv/1` | `tv_config:1` | Breakfast, Omelettes, Pancakes & Eggs, Lunch, Jacket Potatoes, Sides & Extras | 60 |
+| TV 2, 43 inç | `/tv/2` | `tv_config:2` | Sandwiches, Burgers | 23 |
+| TV 3, 43 inç | `/tv/3` | `tv_config:3` | Panini, Kids Menu, Drinks | 25 |
+
+- `/tv` adresi `/tv/1` sayfasını açar. Başka ekran numaraları 404 döner.
+- Üç ayar tek istekte birlikte yazılır. Böylece bir kategori bir TV'den diğerine taşınırken yarım kayıt oluşmaz.
+- Admin panelinde bir kategoriyi bir TV'de seçmek onu diğerlerinden kaldırır.
+- Hiçbir TV'de görünmeyen aktif ürünler admin panelinde sayı ve adlarıyla listelenir. Siteye eklenen yeni bir **kategori** TV'ye kendiliğinden gelmez, bu listede görünür. TV'de olan bir kategoriye eklenen yeni **ürün** kendiliğinden görünür.
 
 ### 5.3 Güncelleme yöntemi: 20 saniyelik sorgulama
 
@@ -172,24 +179,25 @@ interface TvConfig {
 
 12 saat açık bir TV günde yaklaşık 2.160 istek yapar. Yanıt öncekiyle aynıysa ekran yeniden çizilmez ve slayt sayaçları sıfırlanmaz.
 
-### 5.4 Sabit pano
+### 5.4 Sabit panolar
 
 ```text
-┌──────────────── üst şerit: logo, ad, alerjen notu ───────────────┬─ görsel ─┐
-│ Geniş alan (ürünler iki kolonda)            │ Dar alan (1 kolon) │ alanı 1  │
-│   ilk kategori                              │   sonraki kategori ├──────────┤
-│   sığarsa ikinci kategori                   │                    │ alanı 2  │
-│                                             │   görsel alanı 3   ├── QR ────┤
-└─────────────────────────────────────────────┴────────────────────┴──────────┘
+TV 1 (85 inç)                              TV 2 ve TV 3 (43 inç)
+┌ logo, ad ─────────── alerjen notu ┐      ┌ logo, ad ───── alerjen notu ┐
+│ Set 1 │ Set 2 │ ... │ Set 7  kart │      │ BAŞLIK  [foto]│ BAŞLIK [foto]│
+├────────┬────────┬────────┬────────┤      │ ürün ... fiyat│ ürün ... fiyat│
+│ BAŞLIK │ BAŞLIK │ BAŞLIK │ BAŞLIK │      │ ürün ... fiyat│ ürün ... fiyat│
+│ ürünler│ ürünler│ ürünler│ ürünler│      │ ...           │ foto şeridi  │
+└────────┴────────┴────────┴────────┘      └───────────────┴──────────────┘
 ```
 
-- **Yerleşim:** kategoriler seçilen sırayla önce geniş, yer kalmazsa dar alana konur. Metnin altında yeterli boşluk kalan yer görsel alanı olur.
-- **Sığdırma:** gerekirse yazı biraz küçülür. En küçük ürün adı 1080p'de 24 px'tir. Yine de sığmayan kategori panoya konmaz, admin paneli adını söyler ve kaydetmeyi engeller.
-- **Kayıttan sonra menü büyürse:** sığmayan kategori TV'de görünmez, geri kalan pano yayında kalır. Admin paneli açıldığında uyarı çıkar.
-- **Hareket:** her görsel alanı kendi zamanlayıcısıyla en fazla üç görseli yumuşak geçişle değiştirir ve yavaşça yakınlaştırır. Çerçeve sabit ve kırpılmıştır, metni yeniden çizdirmez. Açılmayan görsel atlanır.
-- **Görseller:** şimdilik sitedeki mevcut yemek fotoğrafları, panodaki kategorilere göre seçilir.
-- Sandviçler Roll, Sandwich ve Baguette sütunlarıyla gösterilir. Bu tablo ve Breakfast birlikte sığmaz, ayrı ekran için uygundur.
-- Bütün ürünlerde aynı olan açıklama başlığın altında bir kez yazılır. Yalnızca ürün adını tekrar eden açıklama gösterilmez ("Plain Burger" altında "Plain burger.").
+- **Yerleşim:** kategoriler bölünmeden 2–4 eşit kolona dizilir. Sığan en büyük yazı seçilir, eşitlikte en az boşluk bırakan kolon sayısı kullanılır. Bu nedenle yazı boyutu ayarı yoktur.
+- **Yazı boyutu:** ürün adları 1080p tasarımda TV 1'de 24, TV 2'de 39, TV 3'te 42 px'tir. Bu, gerçek ekranlarda yaklaşık 2,4 cm, 1,9 cm ve 2,1 cm yazı boyutu eder. Alt sınır TV 1'de 22, diğerlerinde 28 px'tir.
+- **Sığmayan kategori** panoya konmaz, admin paneli adını söyler ve kaydetmeyi engeller. Kayıttan sonra menü büyürse geri kalan pano yayında kalır.
+- **Fotoğraflar:** başlık yanında küçük bir fotoğraf, metnin altında yer kalırsa üçlü bir şerit bulunur. Fotoğraflar ekranın yaklaşık %8–9'unu kaplar. Her alan kendi zamanlayıcısıyla en fazla üç fotoğrafı yumuşak geçişle değiştirir. Açılmayan fotoğraf atlanır. Stok fotoğraflar kullanılmaz.
+- **Sandviçler** tek satırda Roll, Sandwich ve Baguette sütunlarıyla gösterilir.
+- **Kısa adlar:** başlığın zaten söylediği kelime tekrarlanmaz, duvardaki menüde olduğu gibi ("Sandwiches" altında "Egg Sandwich" yerine "Egg"). Veritabanındaki ad değişmez.
+- **Açıklamalar:** bütün ürünlerde aynı olan açıklama başlığın altında bir kez yazılır. Yalnızca adı tekrar eden açıklama gösterilmez. TV 3'te açıklamalar kapalıdır, çünkü genel ifadelerdir ("Cold canned drink.").
 
 ### 5.5 Medya ve animasyon
 
@@ -214,92 +222,89 @@ Görseller `next/image` üzerinden geçirilmez. Genişlik sabit görselde en faz
 - **İnternet kesilirse:** son doğrulanmış menü kalır. Art arda iki başarısız denemeden sonra küçük bir bildirim çıkar. Deneme 10 saniyede bir sürer.
 - **Bir saat veri alınamazsa:** fiyatlar kaldırılır, müşteri personele yönlendirilir. Bağlantı dönünce menü kendiliğinden gelir.
 - **İlk açılışta veri yoksa:** aynı personel yönlendirme ekranı görünür. `src/data/menu.ts` içindeki örnek fiyatlar asla kullanılmaz.
-- **Yeni sürüm yayınlanırsa:** yanıttaki sürüm açık sayfanınkinden farklıysa TV bir kez yenilenir. Önce `/tv` sayfasının açılabildiği denenir. Her sürüm için en fazla bir yenileme yapılır, böylece döngü oluşmaz. Sürüm bilgisi Vercel'in `VERCEL_GIT_COMMIT_SHA` değişkeninden gelir.
+- **Yeni sürüm yayınlanırsa:** yanıttaki sürüm açık sayfanınkinden farklıysa TV bir kez yenilenir. Önce açık olan TV adresinin açılabildiği denenir. Her sürüm için en fazla bir yenileme yapılır, böylece döngü oluşmaz. Sürüm bilgisi Vercel'in `VERCEL_GIT_COMMIT_SHA` değişkeninden gelir.
 - **Sınır:** TV internet yokken kapatılıp açılırsa sayfa yüklenmez. Fully Kiosk Browser'ın ağ dönünce yeniden yükleme ayarı bunun için kullanılır, TV-05'te doğrulanır.
 
 ### 5.7 Site arayüzünden ayırma
 
-- `AppChrome` ve `CookieBanner`, `/tv` adresinde admin sayfalarında olduğu gibi devre dışı kalır. Kök düzeni bölmek bütün genel sayfaları taşımayı gerektirirdi, bu nedenle seçilmedi.
-- `/tv`, `noindex` olur ve sitemap'e eklenmez.
+- `AppChrome` ve `CookieBanner`, `/tv/` ile başlayan adreslerde admin sayfalarında olduğu gibi devre dışı kalır. Kök düzeni bölmek bütün genel sayfaları taşımayı gerektirirdi, bu nedenle seçilmedi.
+- TV sayfaları `noindex` olur ve sitemap'e eklenmez.
 - Google Analytics, TV sayfasında Google'ın devre dışı bırakma bayrağıyla kapatılır. Genel sayfaların analytics kodu değişmez.
-- Marka yazı tipleri TV sayfasında ayrıca uygulanır. `globals.css` yazı tipi değişkenlerini ezdiği için genel sitede bu yazı tipleri şu anda yüklenmiyor. Genel siteye dokunulmadı.
+- TV panoları dar ve okunaklı Barlow Semi Condensed yazı tipini kullanır (`next/font`, yeni paket yok). `globals.css` yazı tipi değişkenlerini ezdiği için genel sitede bu yazı tipleri şu anda yüklenmiyor. Genel siteye dokunulmadı.
 
 ### 5.8 Yayın cihazı: Fully Kiosk Browser
 
 Cami TV App ile aynı yöntem kullanılır.
 
 - Cihaz: Android / Google TV üzerinde Fully Kiosk Browser.
-- Yayın adresi: `https://halfwaycafe.co.uk/tv`
+- Yayın adresleri: `https://halfwaycafe.co.uk/tv/1`, `/tv/2` ve `/tv/3`. Her cihaza kendi adresi girilir.
 - Tam ekran, otomatik açılış ve ekranı açık tutma Fully Kiosk Browser'ın görevidir. Web uygulamasında ayrıca geliştirilmez.
 - Güncel Android WebView hedeflenir. Tizen veya webOS uygulaması ve eski TV tarayıcısı uyumluluğu kapsam dışıdır.
-- Televizyonun marka ve modeli ön koşul değildir. Gerçek cihaz uyumluluğu TV-05'te doğrulanır.
+- Televizyonların marka ve modeli ön koşul değildir. Gerçek cihaz uyumluluğu TV-05'te doğrulanır.
 
 ## 6. Önerilen dosya yapısı
 
 ```text
 src/
   app/
-    tv/page.tsx                       TV-02
+    tv/page.tsx                       TV-03: /tv/1 yönlendirmesi
+    tv/[screen]/page.tsx              TV-02, TV-03: ekran başına sayfa
     api/tv/state/route.ts             TV-02
     admin/tv-menu/page.tsx            TV-03
     admin/tv-menu/actions.ts          TV-03: kaydetme, TV-04: yükleme imzası
   components/
     tv/TvClient.tsx                   TV-02: sorgulama ve sürüm
-    tv/TvStage.tsx + .module.css      TV-03: sabit pano, üç şablon
-    tv/TvPhotoSlot.tsx                TV-03: hareketli görsel alanı
+    tv/TvStage.tsx + .module.css      TV-03: sabit pano, üç koyu şablon
+    tv/TvPhotoSlot.tsx                TV-03: küçük fotoğraf alanı
     admin/tv/...                      TV-03
     admin/AdminSidebar.tsx            TV-03: bir menü satırı
     layout/AppChrome.tsx              TV-02: /tv istisnası
     CookieBanner.tsx                  TV-02: /tv istisnası
   lib/tv/
     tv-config.ts        + test        TV-02: ayar ve doğrulama
-    tv-board.ts         + test        TV-03: seçim ve tek ekrana yerleşim
+    tv-board.ts         + test        TV-03: seçim ve ekran başına yerleşim
     tv-theme.ts         + test        TV-03: şablon renkleri
     tv-save-core.ts     + test        TV-03: yetki ve kaydetme
     tv-photos.server.ts               TV-03: mevcut site fotoğrafları
     tv-sync.ts          + test        TV-02: bağlantı, bayat veri, sürüm
     tv-state.server.ts                TV-02: veri toplama
     tv-media-core.ts    + test        TV-04
-public/images/tv/qr-menu.svg          TV-02: sabit QR
 scripts/dev/tv-mock-supabase.mjs      TV-03: bellekte çalışan sahte veritabanı
 ```
-
-QR hedefi sabit (`https://halfwaycafe.co.uk/qr-menu`) olduğu için tek bir SVG dosyası yeterlidir.
 
 ## 7. Uygulama fazları
 
 Her faz sonunda durulur ve onay beklenir. Push ve deployment yapılmaz.
 
 ### TV-02: Temel yayın
-- Canlı veri, durum adresi, `/tv`, ölçekleme, kesinti ve sürüm yönetimi, QR. Tamamlandı.
+- Canlı veri, durum adresi, `/tv`, ölçekleme, kesinti ve sürüm yönetimi. Tamamlandı. QR kod TV-03'te kaldırıldı.
 
-### TV-03: Sabit menü panosu ve yönetim paneli
-- Sayfalama ve rotasyon kaldırıldı, tek ekranlık pano yapıldı.
-- `/admin/tv-menu`: kategori ve ürün seçimi, TV'ye özel sıra, üç şablon, renk, yazı boyutu, logo, açıklama ve QR ayarları, canlı önizleme.
-- **Kabul:** menü metni ve fiyatlar yerinden oynamaz, yalnızca görseller hareket eder. Telefondan kaydedilen ayar yaklaşık 20 saniyede TV'de görünür. Yetkisiz kullanıcı kaydedemez.
+### TV-03: Üç ekranlı sabit menü ve yönetim paneli
+- Sayfalama, rotasyon ve QR kaldırıldı. Bütün menüyü gösteren üç sabit pano yapıldı.
+- `/admin/tv-menu`: TV seçimi, kategorileri TV'ler arasında taşıma, ürün gizleme ve sıralama, üç şablon, başlık rengi, logo, açıklama ve fotoğraflı kart ayarları, canlı önizleme, hiçbir TV'de olmayan ürün uyarısı.
+- **Kabul:** menü metni ve fiyatlar yerinden oynamaz, yalnızca fotoğraflar değişir. Bütün aktif ürünler üç ekranda görünür. Telefondan kaydedilen ayar yaklaşık 20 saniyede TV'de görünür. Yetkisiz kullanıcı kaydedemez.
 
 ### TV-04: Hareketli görsel yükleme
 - Önce tek bir animasyonlu dosyayla Halfway Cloudinary hesabında deneme.
 - Admin panelinden GIF, Animated WebP ve fotoğraf yükleme, bunları görsel alanlarına atama.
-- Tasarım onayından sonra ikinci televizyon için ayrı ekran ayarı.
 - **Kabul:** animasyonlar yalnızca kendi alanlarında oynar, bozuk görsel yayını durdurmaz, menü kıpırdamaz.
 
 ### TV-05: Gerçek cihaz ve yayına hazırlık
-- Gerçek TV'de okunabilirlik, bellek ve uzun süreli çalışma kontrolü.
+- Üç gerçek TV'de, müşterinin durduğu yerden okunabilirlik, bellek ve uzun süreli çalışma kontrolü.
 - Kısa kullanım kılavuzu ve yayın kontrol listesi.
-- **Kabul:** TV bir iş günü boyunca kesintisiz çalışır.
+- **Kabul:** üç TV bir iş günü boyunca kesintisiz çalışır.
 
 ## 8. Gerçek teknik riskler
 
 | Risk | Etki | Önlem |
 |---|---|---|
 | Cihazdaki Android WebView güncel olmayabilir | Düzen beklenenden farklı görünebilir | WebView güncel tutulur, TV-05'te gerçek cihazda kontrol edilir |
-| Büyük animasyonlar TV belleğini zorlar | Takılma veya tarayıcının kapanması | 960 px sınırı, en fazla dört görsel alanı ve alan başına üç görsel, TV-05'te uzun süreli test |
+| Büyük animasyonlar TV belleğini zorlar | Takılma veya tarayıcının kapanması | 960 px sınırı, küçük alanlar ve alan başına en fazla üç görsel, TV-05'te uzun süreli test |
 | Cloudinary planının animasyon sınırları. İkincil kaynaklara göre ücretsiz plan 10 MB ve toplam 50 megapiksel | 1280×720 animasyon yaklaşık 54 karede sınıra ulaşır | TV-04 öncesi hesabın gerçek limitine bakmak. Öneri: 960×540, birkaç saniyelik döngü |
 | Yerel geliştirme canlı veriye bağlı | Test kaydı üretimi değiştirir | Kaydetme, `scripts/dev/tv-mock-supabase.mjs` ile denenir. Gerçek kayıt için ayrı izin istenir |
 | RLS yazma politikaları doğrulanmadı | Yetki varsayımı yanlış olabilir | Gerçek kaydetme denemesinden önce `pg_policies` salt okunur sorguyla kontrol edilir |
 | Tek bir geçersiz fiyat bütün menü okumasını durdurur | TV eski veride kalır | Bilinçli olarak korunur: yanlış fiyat göstermekten güvenlidir. Admin paneli uyarı gösterir |
-| `AppChrome` ortak bileşendir | Genel sayfalarda gerileme | Değişiklik yalnızca `/tv` koşuludur, ana sayfa ve QR menü kontrol edilir |
+| `AppChrome` ortak bileşendir | Genel sayfalarda gerileme | Değişiklik yalnızca `/tv/` koşuludur, ana sayfa ve QR menü kontrol edilir |
 
 ## 9. Test stratejisi
 
@@ -309,7 +314,7 @@ Yalnızca değişen ve doğrudan etkilenen kod test edilir.
 |---|---|
 | Birim (Node test runner) | Ayar doğrulama, pano yerleşimi, renk kontrastı, yetki ve kaydetme, bağlantı yönetimi |
 | Tip ve lint | `tsc --noEmit` ve değişen dosyalarda ESLint |
-| Tarayıcı | `/tv`: 1280×720, 1920×1080, 3840×2160. `/admin/tv-menu`: 390 px telefon |
+| Tarayıcı | `/tv/1`–`/tv/3`: 1280×720, 1920×1080, 3840×2160. `/admin/tv-menu`: 390 px telefon |
 | Kesinti | Ağ kapatılıp açılır, son içeriğin kaldığı ve kendiliğinden düzeldiği görülür |
 | Gerileme | `/`, `/qr-menu` ve `/admin/dashboard` için kısa görsel kontrol |
 | Gerçek cihaz | TV-05'te kullanılacak televizyonda |
@@ -328,21 +333,52 @@ Veritabanına ve Cloudinary'ye yazılmadı. Kaydetme, gerçek menünün kopyası
 
 | TV-03 kontrolü | Sonuç |
 |---|---|
-| 28 saniye izleme | 111 metin öğesinin tamamı aynı yerde, fotoğraflar değişti |
+| Ürün kapsamı | 60 + 23 + 25 = 108. Her ürün bir kez görünüyor, eksik yok |
+| 28 saniye izleme (TV 1) | 269 metin öğesinin tamamı aynı yerde, fotoğraflar değişti |
 | Yayın sırasında fiyat değişikliği | Yeni fiyat göründü, satırlar kaymadı |
-| Üç şablon, 1920×1080 ve 3840×2160 | Taşma yok |
-| Sekiz farklı içerik ve boyut seçimi, 1280×720 | Taşma yok |
-| Bozuk görsel | Atlandı, menü etkilenmedi |
+| Üç şablon, TV 1 3840×2160, TV 2 ve TV 3 1920×1080 | Taşma yok |
+| 14 farklı içerik ve ayar seçimi | Taşma ve kesilen yazı yok |
+| Bozuk fotoğraf, internet kesintisi | Menü etkilenmedi |
 | Yetki | Girişsiz ve admin olmayan kullanıcı reddedildi |
-| Kaydetme | Yalnızca `tv_config:main` yazıldı, açık TV yaklaşık 20 saniyede güncellendi |
-| Kaydedilmemiş değişiklik, başarısız kayıt | TV'yi etkilemedi |
-| QR menü ve canlı menü verisi | Değişmedi |
+| Kaydetme | Yalnızca üç `tv_config` satırı, tek istekte yazıldı. Açık TV 17 saniyede güncellendi |
+| Kaydedilmemiş değişiklik, başarısız kayıt, düşen oturum | TV'yi etkilemedi |
+| Boş veya sığmayan TV | Kaydetme engellendi |
+| 390 px telefon | Yana kayma yok, önizleme ve kaydet çubuğu görünür kalıyor |
+| QR menü, ana sayfa ve canlı menü verisi | Değişmedi |
 
 GIF ve Animated WebP panonun içinde henüz denenmedi, bu TV-04'ün işidir.
 
+### Duvardaki menü ile veritabanı arasındaki farklar
+
+Karşılaştırma, işletme sahibinin gönderdiği menü fotoğraflarından yapıldı. Hiçbir ürün veya fiyat eklenmedi ya da değiştirilmedi.
+
+**Duvarda var, veritabanında yok:**
+
+- Salad kategorisinin tamamı: Cheese, Ham, Tuna Mayo Sweetcorn, Chicken, Corned Beef, Prawn (£7.90) ve Prawn Avocado (£8.90)
+- Breakfast Wrap (£6.80), Veggie 1 ve Veggie 2 (yaklaşık £10.90, fotoğraf bulanık). Veritabanında tek Veggie Breakfast var (£8.50)
+- Tost üstü yemekler: corned beef, 3 scrambled eggs, 2 poached eggs, beans ve 2 eggs (fiyatlar okunmuyor)
+- Bubble (£1.50) ve Burger (£1.80) ekstraları, burgerler için "Add chips" (£3.00), Coffee (Nescafe, £1.80)
+- "Only 1 item can be changed on Set menu" ve çocuk menüsündeki "all with chips" notları
+
+**Veritabanında var, fotoğraflarda görülmedi:** Milkshake.
+
+**Fiyatlar farklı.** Örnekler:
+
+| Ürün | Duvar | Veritabanı ve TV |
+|---|---|---|
+| Egg (Roll / Sandwich / Baguette) | £2.80 / £3.70 / £4.50 | £2.20 / £3.00 / £3.80 |
+| Plain Burger | £3.00 | £2.80 |
+| 1/4 Chicken | £11.90 | £10.90 |
+| Plain Jacket Potato | £6.50 | £5.50 |
+| Double Brunch | £10.00 | £9.50 |
+| Ham Panini | £3.90 | £4.30 |
+| Tea | £1.30 | £1.50 |
+
 | Karar | Ne zaman gerekli |
 |---|---|
-| Pano tasarımının onayı | Şimdi |
+| Üç ekranın tasarım onayı | Şimdi |
+| Güncel fiyatlar ve eksik ürünler | TV'ler yayına alınmadan önce |
+| Set Breakfast 5 için doğru fotoğraf (şu anda Set 1 ile aynı dosya) | TV'ler yayına alınmadan önce |
 | Gerçek veritabanında bir kaydetme denemesi | Tasarım onayından sonra |
 | Cloudinary'ye tek deneme dosyası yükleme | TV-04 başında |
 

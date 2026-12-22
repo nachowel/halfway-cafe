@@ -4,42 +4,57 @@ import {
   type QrMenuPriceOption,
   type QrMenuProduct,
 } from "../qr-menu-data.ts";
-import { applyOrder, type TvConfig, type TvSize } from "./tv-config.ts";
+import { TV_SCREENS, applyOrder, type TvConfig, type TvScreenId } from "./tv-config.ts";
 
 /*
- * One fixed 1920x1080 board: nothing here pages, rotates or scrolls. The first
- * categories fill a wide area (items in two columns), the others a narrow one.
- * Text shrinks a little until everything fits; whatever still does not fit is
- * reported in `omitted` for the admin, never moved to a second page.
+ * One fixed 1920x1080 board per TV: nothing pages, rotates or scrolls. Whole
+ * categories are packed into equal columns with the largest text that fits.
+ * Whatever cannot fit at a readable size is reported in `omitted`.
  */
 
 export const TV_BOARD = {
-  rail: 372,
-  header: 114,
-  paddingX: 40,
-  paddingY: 26,
-  columnGap: 36,
+  header: 60,
+  paddingX: 28,
+  paddingTop: 14,
+  paddingBottom: 16,
+  columnGap: 40,
+  cardGap: 12,
+  cardPadding: 10,
+  cardPhoto: 104,
+  cardDescription: 18,
+  cardDescriptionLine: 21,
+  cardsMargin: 16,
+  leaderBefore: 12,
+  leaderAfter: 6,
+  headingGap: 12,
 } as const;
 
-export const TV_BODY_HEIGHT = 1080 - TV_BOARD.header - TV_BOARD.paddingY * 2;
-const COLUMN_WIDTH =
-  (1920 - TV_BOARD.rail - TV_BOARD.paddingX * 2 - TV_BOARD.columnGap * 2) / 3;
-const WIDE_WIDTH = COLUMN_WIDTH * 2 + TV_BOARD.columnGap;
-
-// Estimates lean high so text shrinks rather than clips.
-const AVERAGE_CHARACTER_EM = 0.55;
-const SIZE: Record<TvSize, number> = { s: 0.88, m: 1, l: 1.14 };
-const MIN_SCALE = 0.8;
-const SCALE_STEP = 0.02;
-const MAX_ROW_SPREAD = 16;
-const MIN_PHOTO_HEIGHT = 200;
+const CONTENT_WIDTH = 1920 - TV_BOARD.paddingX * 2;
+const CONTENT_HEIGHT =
+  1080 - TV_BOARD.header - TV_BOARD.paddingTop - TV_BOARD.paddingBottom;
+const MAX_CARDS = 7;
+const MAX_NAME = 42;
+const COLUMN_COUNTS = [2, 3, 4];
+// Text estimates lean high so text shrinks rather than clips.
+const NAME_EM = 0.52;
+const DESCRIPTION_EM = 0.48;
+const HEADING_EM = 0.56;
 const PHOTOS_PER_SLOT = 3;
+const STRIP_MIN = 130;
+const STRIP_MAX = 190;
+const STRIP_SLOTS = 3;
+/** Stops the search for the best arrangement; the best one found is used. */
+const MAX_STEPS = 20_000;
 
 export interface TvBoardItem {
   id: string;
   name: string;
   description: string;
   prices: QrMenuPriceOption[];
+}
+
+export interface TvBoardCard extends TvBoardItem {
+  photo: string | null;
 }
 
 export type TvPriceLabel = NonNullable<QrMenuPriceOption["label"]>;
@@ -51,47 +66,45 @@ export interface TvBoardBlock {
   note: string;
   /** Price columns, for items sold as Roll, Sandwich or Baguette. */
   priceLabels: TvPriceLabel[];
-  columns: TvBoardItem[][];
+  /** One list, or two side by side when every name is short. */
+  lists: TvBoardItem[][];
+  photos: string[];
 }
 
-export interface TvBoardZone {
+export interface TvBoardColumn {
   blocks: TvBoardBlock[];
   /** Extra space per row, in design pixels. */
   rowSpread: number;
-  /** Photos filling the space under the text; null when there is none. */
-  photos: string[] | null;
+  /** Small photos in space the text does not need. */
+  strip: { height: number; slots: string[][] } | null;
 }
 
 export interface TvBoard {
-  wide: TvBoardZone;
-  narrow: TvBoardZone;
-  railPhotos: string[][];
+  cards: TvBoardCard[];
+  columns: TvBoardColumn[];
   metrics: TvBoardMetrics;
-  /** Categories that cannot fit on this screen. */
+  /** Categories that cannot fit on this screen at a readable size. */
   omitted: { slug: string; name: string }[];
 }
 
-function getMetrics(scale: number, headingSize: TvSize) {
-  const px = (value: number) => Math.round(value * scale);
-  const heading = px(46 * SIZE[headingSize]);
+function getMetrics(name: number) {
+  const px = (factor: number) => Math.round(name * factor);
   return {
-    name: px(30),
-    nameLine: px(37),
-    description: px(22),
-    descriptionLine: px(27),
-    price: px(31),
-    note: px(22),
-    noteBox: px(32),
-    heading,
-    headingBox: Math.round(heading * 1.2) + 8,
-    headingGap: 6,
-    rowPadding: px(11),
-    priceColumn: px(114),
-    tablePrice: px(28),
-    tablePriceColumn: px(104),
-    tableLabel: px(19),
-    tableLabelBox: px(28),
-    blockGap: 26,
+    name,
+    nameLine: px(1.18),
+    description: px(0.76),
+    descriptionLine: px(0.92),
+    heading: px(1.42),
+    headingBox: px(1.95),
+    headingMargin: px(0.2),
+    headingPhoto: px(3.7),
+    noteBox: px(1),
+    rowPadding: px(0.24),
+    priceColumn: px(3.3),
+    tablePriceColumn: px(3.5),
+    tableLabelBox: px(1),
+    listGap: px(1),
+    blockGap: px(0.7),
   };
 }
 
@@ -122,7 +135,7 @@ export function selectTvCategories(
     .filter((category) => category.products.length > 0);
 }
 
-const FILLER_WORDS = new Set(["a", "and", "classic", "traditional", "with"]);
+const FILLER_WORDS = new Set(["a", "and", "classic", "served", "traditional", "with"]);
 
 function words(text: string) {
   return text
@@ -141,26 +154,46 @@ export function repeatsName({ name, description }: Pick<QrMenuProduct, "name" | 
   return words(description).every((word) => known.has(word));
 }
 
-function toBlock(category: QrMenuCategory, showDescriptions: boolean): TvBoardBlock {
-  const { products } = category;
+/** Words the category heading already says, as on the cafe's wall menu. */
+const HEADING_WORDS: Record<string, RegExp> = {
+  omelettes: / omelette$/i,
+  sandwiches: / sandwich$/i,
+  panini: / panini$/i,
+  "jacket-potatoes": /^jacket potato (with )?/i,
+};
+
+export function shortName(name: string, categorySlug: string) {
+  const heading = HEADING_WORDS[categorySlug];
+  return (heading && name.replace(heading, "").trim()) || name;
+}
+
+function toItem(product: QrMenuProduct, slug: string, showDescription: boolean): TvBoardItem {
+  return {
+    id: product.id,
+    name: shortName(product.name, slug),
+    description: showDescription && !repeatsName(product) ? product.description : "",
+    prices: getQrMenuPriceOptions(product),
+  };
+}
+
+function toBlock(
+  { slug, name, products }: QrMenuCategory,
+  photos: Record<string, string>,
+  showDescriptions: boolean,
+): TvBoardBlock {
   const shared =
     products.length > 1 && products.every((item) => item.description === products[0].description);
-  const items = products.map((product) => ({
-    id: product.id,
-    name: product.name,
-    description:
-      showDescriptions && !shared && !repeatsName(product) ? product.description : "",
-    prices: getQrMenuPriceOptions(product),
-  }));
+  const items = products.map((product) => toItem(product, slug, showDescriptions && !shared));
 
   return {
-    slug: category.slug,
-    name: category.name,
+    slug,
+    name,
     note: showDescriptions && shared ? products[0].description : "",
     priceLabels: (["Roll", "Sandwich", "Baguette"] as const).filter((label) =>
       items.some((item) => item.prices.some((price) => price.label === label)),
     ),
-    columns: [items],
+    lists: [items],
+    photos: Array.from(new Set(products.flatMap((product) => photos[product.id] ?? []))),
   };
 }
 
@@ -169,148 +202,236 @@ function sum(values: number[]) {
 }
 
 /** Wraps whole words, as the browser does. */
-function lineCount(text: string, size: number, width: number) {
+function lineCount(text: string, characterWidth: number, width: number) {
   let lines = 1;
   let used = 0;
   for (const word of text.split(/\s+/)) {
-    const wordWidth = (word.length + 1) * size * AVERAGE_CHARACTER_EM;
-    if (used > 0 && used + wordWidth > width) {
+    const wordWidth = word.length * characterWidth;
+    if (used > 0 && used + characterWidth + wordWidth > width) {
       lines += 1;
       used = 0;
     }
-    used += wordWidth;
+    used += (used > 0 ? characterWidth : 0) + wordWidth;
   }
   return lines;
 }
 
-function rowHeight(item: TvBoardItem, m: TvBoardMetrics, width: number, priceColumns: number) {
-  const nameWidth =
-    width - (priceColumns > 0 ? priceColumns * m.tablePriceColumn : m.priceColumn);
-  return (
-    m.rowPadding +
-    lineCount(item.name, m.name, nameWidth) * m.nameLine +
-    (item.description
-      ? lineCount(item.description, m.description, width) * m.descriptionLine
-      : 0)
-  );
+interface PlacedBlock {
+  block: TvBoardBlock;
+  rows: number;
+  height: number;
 }
 
-/** Fills the first column to about half the total height, keeping menu order. */
-function splitColumns(items: TvBoardItem[], heightOf: (item: TvBoardItem) => number) {
-  const half = sum(items.map(heightOf)) / 2;
-  let used = 0;
-  const first = items.filter((item) => {
-    const middle = used + heightOf(item) / 2;
-    used += heightOf(item);
-    return middle <= half;
-  });
-  return [first, items.slice(first.length)].filter((column) => column.length > 0);
-}
-
-function placeBlock(block: TvBoardBlock, m: TvBoardMetrics, wide: boolean) {
+function placeBlock(block: TvBoardBlock, m: TvBoardMetrics, width: number): PlacedBlock {
+  const items = block.lists.flat();
   const priceColumns = block.priceLabels.length;
-  const split = wide && priceColumns === 0;
-  const width = wide && !split ? WIDE_WIDTH : COLUMN_WIDTH;
-  const heightOf = (item: TvBoardItem) => rowHeight(item, m, width, priceColumns);
-  const items = block.columns.flat();
-  const columns = split ? splitColumns(items, heightOf) : [items];
+  const leader = TV_BOARD.leaderBefore + TV_BOARD.leaderAfter;
+  const nameWidth =
+    width - leader - (priceColumns ? priceColumns * m.tablePriceColumn : m.priceColumn);
+  const nameLines = (text: string, available: number) =>
+    lineCount(text, m.name * NAME_EM, available);
+
+  const half = Math.ceil(items.length / 2);
+  const halfNameWidth = (width - m.listGap) / 2 - leader - m.priceColumn;
+  const twoLists =
+    priceColumns === 0 &&
+    items.length > 5 &&
+    items.every((item) => !item.description && nameLines(item.name, halfNameWidth) === 1) &&
+    items.every((item) => item.name.length * m.name * NAME_EM <= halfNameWidth);
+
+  // A long heading keeps its words and gives up the photo beside it.
+  const headingWidth = block.name.length * m.heading * HEADING_EM;
+  const roomForPhoto = headingWidth + TV_BOARD.headingGap + m.headingPhoto <= width;
+
+  const lists = twoLists ? [items.slice(0, half), items.slice(half)] : [items];
+  const rowHeight = (item: TvBoardItem) =>
+    m.rowPadding +
+    (twoLists ? 1 : nameLines(item.name, nameWidth)) * m.nameLine +
+    (item.description
+      ? lineCount(item.description, m.description * DESCRIPTION_EM, width) * m.descriptionLine
+      : 0);
 
   return {
-    block: { ...block, columns },
-    rows: Math.max(...columns.map((column) => column.length)),
+    block: { ...block, lists, photos: roomForPhoto ? block.photos : [] },
+    rows: lists[0].length,
     height:
       m.headingBox +
-      m.headingGap +
+      m.headingMargin +
       (block.note ? m.noteBox : 0) +
       (priceColumns > 0 ? m.tableLabelBox : 0) +
-      Math.max(...columns.map((column) => sum(column.map(heightOf)))),
+      sum(lists[0].map(rowHeight)),
   };
 }
 
-function arrange(blocks: TvBoardBlock[], m: TvBoardMetrics) {
-  const zones = [true, false].map((wide) => ({
-    wide,
-    used: -m.blockGap,
-    rows: 0,
-    blocks: [] as TvBoardBlock[],
-  }));
-  const omitted: TvBoardBlock[] = [];
+/** Finds the evenest way to stack whole categories in the columns, if any fits. */
+function packColumns(blocks: PlacedBlock[], columnCount: number, height: number, gap: number) {
+  if (sum(blocks.map((block) => block.height)) > columnCount * height) return null;
+  let best: PlacedBlock[][] | null = null;
+  let bestScore = Number.POSITIVE_INFINITY;
+  let steps = 0;
+  const columns: PlacedBlock[][] = [];
+  const heights: number[] = [];
 
-  for (const block of blocks) {
-    const zone = zones.find((candidate) => {
-      const placed = placeBlock(block, m, candidate.wide);
-      const used = candidate.used + m.blockGap + placed.height;
-      if (used > TV_BODY_HEIGHT) return false;
-      candidate.used = used;
-      candidate.rows += placed.rows;
-      candidate.blocks.push(placed.block);
-      return true;
+  function place(index: number) {
+    if (steps++ > MAX_STEPS) return;
+    if (index === blocks.length) {
+      const score = sum(heights.map((value) => value * value));
+      if (columns.length === columnCount && score < bestScore) {
+        bestScore = score;
+        best = columns.map((column) => [...column]);
+      }
+      return;
+    }
+    const block = blocks[index];
+    columns.forEach((column, position) => {
+      const added = gap + block.height;
+      if (heights[position] + added > height) return;
+      column.push(block);
+      heights[position] += added;
+      place(index + 1);
+      column.pop();
+      heights[position] -= added;
     });
-    if (!zone) omitted.push(block);
-  }
-  return { zones, omitted };
-}
-
-export function buildTvBoard(
-  categories: QrMenuCategory[],
-  photos: Record<string, string[]>,
-  config: TvConfig,
-): TvBoard | null {
-  const selected = selectTvCategories(categories, config);
-  if (selected.length === 0) return null;
-  const blocks = selected.map((category) => toBlock(category, config.showDescriptions));
-
-  let scale = SIZE[config.itemSize];
-  let metrics = getMetrics(scale, config.headingSize);
-  let layout = arrange(blocks, metrics);
-  while (layout.omitted.length > 0 && scale - SCALE_STEP >= MIN_SCALE) {
-    scale -= SCALE_STEP;
-    const smaller = getMetrics(scale, config.headingSize);
-    const attempt = arrange(blocks, smaller);
-    // Smaller text is only worth it when it lets another category in.
-    if (attempt.omitted.length < layout.omitted.length) {
-      metrics = smaller;
-      layout = attempt;
+    if (columns.length < columnCount && block.height <= height) {
+      columns.push([block]);
+      heights.push(block.height);
+      place(index + 1);
+      columns.pop();
+      heights.pop();
     }
   }
 
-  const hasPhotoSpace = layout.zones.map(
-    (zone) => TV_BODY_HEIGHT - zone.used - metrics.blockGap >= MIN_PHOTO_HEIGHT,
-  );
-  const railSlots = config.showQr ? 2 : 3;
-  const slots = dealPhotos(
-    selected.map((category) => photos[category.slug] ?? []),
-    railSlots + hasPhotoSpace.filter(Boolean).length,
-  );
-  const railPhotos = slots.splice(0, railSlots);
+  place(0);
+  return best as PlacedBlock[][] | null;
+}
 
-  const [wide, narrow] = layout.zones.map((zone, index): TvBoardZone => {
-    const spare = Math.floor((TV_BODY_HEIGHT - zone.used) / Math.max(1, zone.rows));
-    return {
-      blocks: zone.blocks,
-      photos: hasPhotoSpace[index] ? (slots.shift() ?? []) : null,
-      rowSpread: hasPhotoSpace[index] ? 0 : Math.min(MAX_ROW_SPREAD, spare),
-    };
+function columnWidth(count: number) {
+  return (CONTENT_WIDTH - TV_BOARD.columnGap * (count - 1)) / count;
+}
+
+function columnHeight(column: PlacedBlock[], gap: number) {
+  return sum(column.map((block) => block.height)) + (column.length - 1) * gap;
+}
+
+/** The largest text that fits, in the column count that leaves the least empty space. */
+function arrange(blocks: TvBoardBlock[], height: number, minName: number) {
+  for (let name = MAX_NAME; name >= minName; name -= 1) {
+    const metrics = getMetrics(name);
+    const options = COLUMN_COUNTS.flatMap((count) => {
+      const used = Math.min(count, blocks.length);
+      const placed = blocks.map((block) => placeBlock(block, metrics, columnWidth(count)));
+      const columns = count === 2 || used === count
+        ? packColumns(placed, used, height, metrics.blockGap)
+        : null;
+      if (!columns) return [];
+      const shortest = Math.min(...columns.map((column) => columnHeight(column, metrics.blockGap)));
+      return [{ columns, metrics, shortest }];
+    });
+    if (options.length > 0) {
+      return options.reduce((best, option) => (option.shortest > best.shortest ? option : best));
+    }
+  }
+  return null;
+}
+
+function cardsHeight(cards: TvBoardCard[]) {
+  if (cards.length === 0) return 0;
+  const width =
+    (CONTENT_WIDTH - TV_BOARD.cardGap * (cards.length - 1)) / cards.length -
+    TV_BOARD.cardPadding * 2;
+  const lines = Math.max(
+    ...cards.map((card) =>
+      card.description
+        ? lineCount(card.description, TV_BOARD.cardDescription * DESCRIPTION_EM, width)
+        : 0,
+    ),
+  );
+  return (
+    TV_BOARD.cardPadding * 2 +
+    TV_BOARD.cardPhoto +
+    (lines > 0 ? 6 + lines * TV_BOARD.cardDescriptionLine : 0) +
+    TV_BOARD.cardsMargin
+  );
+}
+
+/** Photo groups, one per frame, so no two frames show the same photo. */
+function dealPhotos(photos: string[], slotCount: number) {
+  const slots: string[][] = Array.from({ length: slotCount }, () => []);
+  photos.slice(0, slotCount * PHOTOS_PER_SLOT).forEach((photo, index) => {
+    slots[index % slotCount].push(photo);
   });
+  return slots.filter((slot) => slot.length > 0);
+}
 
+function finishColumn(column: PlacedBlock[], m: TvBoardMetrics, height: number): TvBoardColumn {
+  let spare = height - columnHeight(column, m.blockGap);
+  const blocks = column.map(({ block }) => ({
+    ...block,
+    photos: block.photos.slice(0, PHOTOS_PER_SLOT),
+  }));
+
+  let strip: TvBoardColumn["strip"] = null;
+  const extraPhotos = column.flatMap(({ block }) => block.photos.slice(PHOTOS_PER_SLOT));
+  if (spare >= STRIP_MIN + m.blockGap && extraPhotos.length >= STRIP_SLOTS) {
+    const stripHeight = Math.min(STRIP_MAX, spare - m.blockGap);
+    strip = { height: stripHeight, slots: dealPhotos(extraPhotos, STRIP_SLOTS) };
+    spare -= stripHeight + m.blockGap;
+  }
+
+  const rows = sum(column.map((block) => block.rows));
   return {
-    wide,
-    narrow,
-    railPhotos,
-    metrics,
-    omitted: layout.omitted.map(({ slug, name }) => ({ slug, name })),
+    blocks,
+    strip,
+    rowSpread: Math.min(Math.round(m.name * 0.5), Math.floor(spare / rows)),
   };
 }
 
-/** Mixes the categories and gives every slot its own photos. */
-function dealPhotos(groups: string[][], slotCount: number) {
-  const longest = Math.max(0, ...groups.map((group) => group.length));
-  const pool = Array.from({ length: longest }, (_, index) =>
-    groups.flatMap((group) => group[index] ?? []),
-  ).flat();
-  const slots: string[][] = Array.from({ length: slotCount }, () => []);
-  pool.slice(0, slotCount * PHOTOS_PER_SLOT).forEach((photo, index) => {
-    slots[index % slotCount].push(photo);
-  });
-  return slots;
+export function buildTvBoard(
+  screen: TvScreenId,
+  categories: QrMenuCategory[],
+  /** Photo per product id. */
+  photos: Record<string, string>,
+  config: TvConfig,
+): TvBoard | null {
+  let selected = selectTvCategories(categories, config);
+  if (selected.length === 0) return null;
+
+  let cards: TvBoardCard[] = [];
+  if (config.showPhotoCards) {
+    const [first, ...others] = selected;
+    cards = first.products.slice(0, MAX_CARDS).map((product) => ({
+      ...toItem(product, first.slug, config.showDescriptions),
+      photo: photos[product.id] ?? null,
+    }));
+    const rest = first.products.slice(MAX_CARDS);
+    selected = rest.length > 0 ? [{ ...first, products: rest }, ...others] : others;
+  }
+
+  const blocks = selected.map((category) => toBlock(category, photos, config.showDescriptions));
+  const height = CONTENT_HEIGHT - cardsHeight(cards);
+  const omitted: TvBoardBlock[] = [];
+  const { minName } = TV_SCREENS[screen];
+  let layout = arrange(blocks, height, minName);
+  while (!layout && blocks.length > 0) {
+    omitted.unshift(...blocks.splice(-1));
+    layout = arrange(blocks, height, minName);
+  }
+
+  const metrics = layout?.metrics ?? getMetrics(minName);
+  return {
+    cards,
+    columns: (layout?.columns ?? []).map((column) => finishColumn(column, metrics, height)),
+    metrics,
+    omitted: omitted.map(({ slug, name }) => ({ slug, name })),
+  };
+}
+
+export function getBoardItemIds(board: TvBoard | null): string[] {
+  if (!board) return [];
+  return [
+    ...board.cards.map((card) => card.id),
+    ...board.columns.flatMap((column) =>
+      column.blocks.flatMap((block) => block.lists.flat().map((item) => item.id)),
+    ),
+  ];
 }

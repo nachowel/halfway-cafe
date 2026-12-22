@@ -20,14 +20,10 @@ test("text stays readable in every template and accent", () => {
   for (const template of TV_TEMPLATES) {
     for (const accent of TV_ACCENTS) {
       const theme = getTvTheme({ template, accent });
-      const pairs = [
-        ...(["text", "muted", "heading", "price"] as const).flatMap((key) => [
-          [key, theme[key], theme.background],
-          [`${key} on stripe`, theme[key], theme.stripe],
-        ]),
-        ["railText", theme.railText, theme.rail],
-        ["railAccent", theme.railAccent, theme.rail],
-      ];
+      const pairs = (["text", "muted", "heading", "price", "note"] as const).flatMap((key) => [
+        [key, theme[key], theme.background],
+        [`${key} on panel`, theme[key], theme.panel],
+      ]);
       for (const [name, text, background] of pairs) {
         const ratio = contrast(text, background);
         assert.ok(ratio >= 4.5, `${template}/${accent} ${name}: ${ratio.toFixed(2)}`);

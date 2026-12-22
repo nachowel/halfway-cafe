@@ -26,7 +26,7 @@ export default function AppChrome({
     !pathname.startsWith("/contact/");
 
   // Full-screen display: no site chrome.
-  if (pathname === "/tv") {
+  if (pathname.startsWith("/tv/")) {
     return <>{children}</>;
   }
 

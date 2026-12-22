@@ -2,8 +2,21 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import type { QrMenuCategory, QrMenuProduct } from "../qr-menu-data.ts";
-import { DEFAULT_TV_CONFIG, type TvConfig } from "./tv-config.ts";
-import { buildTvBoard, repeatsName, selectTvCategories, type TvBoard } from "./tv-board.ts";
+import {
+  TV_SCREENS,
+  TV_SCREEN_IDS,
+  defaultTvConfig,
+  type TvConfig,
+  type TvScreenId,
+} from "./tv-config.ts";
+import {
+  buildTvBoard,
+  getBoardItemIds,
+  repeatsName,
+  selectTvCategories,
+  shortName,
+  type TvBoard,
+} from "./tv-board.ts";
 
 function product(id: string, extra: Partial<QrMenuProduct> = {}): QrMenuProduct {
   return {
@@ -28,25 +41,20 @@ function many(prefix: string, count: number, extra: Partial<QrMenuProduct> = {})
   return Array.from({ length: count }, (_, index) => product(`${prefix}${index}`, extra));
 }
 
-function config(changes: Partial<TvConfig>): TvConfig {
-  return { ...DEFAULT_TV_CONFIG, ...changes };
-}
-
-function board(categories: QrMenuCategory[], changes: Partial<TvConfig> = {}): TvBoard {
-  const photos = Object.fromEntries(
-    categories.map(({ slug }) => [slug, [1, 2, 3, 4].map((index) => `${slug}-${index}`)]),
-  );
+function board(
+  categories: QrMenuCategory[],
+  changes: Partial<TvConfig> = {},
+  screen: TvScreenId = "2",
+  photos: Record<string, string> = {},
+): TvBoard {
   const categorySlugs = categories.map(({ slug }) => slug);
-  const result = buildTvBoard(categories, photos, config({ categorySlugs, ...changes }));
+  const config = { ...defaultTvConfig(screen), categorySlugs, ...changes };
+  const result = buildTvBoard(screen, categories, photos, config);
   assert.ok(result);
   return result;
 }
 
-function itemIds({ wide, narrow }: TvBoard) {
-  return [wide, narrow].flatMap((zone) =>
-    zone.blocks.flatMap((block) => block.columns.flat().map((item) => item.id)),
-  );
-}
+const blocksOf = (value: TvBoard) => value.columns.flatMap((column) => column.blocks);
 
 test("a TV shows only its chosen categories, in its own order", () => {
   const menu = [
@@ -69,82 +77,126 @@ test("a TV shows only its chosen categories, in its own order", () => {
     ],
   );
   assert.deepEqual(menu, before);
-  assert.equal(buildTvBoard(menu, {}, config({ categorySlugs: [] })), null);
+  const empty = { ...defaultTvConfig("1"), categorySlugs: [] };
+  assert.equal(buildTvBoard("1", menu, {}, empty), null);
 });
 
-test("everything chosen is on the one board, each product once", () => {
-  const result = board([
-    category("a", many("a", 12)),
-    category("b", many("b", 8, { description: "Served with chips." })),
-    category("c", many("c", 9)),
-  ]);
-  assert.deepEqual(result.omitted, []);
-  const ids = itemIds(result);
-  assert.equal(ids.length, 29);
-  assert.equal(new Set(ids).size, 29);
+test("the default TVs together show a full-size menu, each product once", () => {
+  const sizes: Record<string, number> = {
+    breakfast: 12,
+    omelettes: 8,
+    "pancakes-eggs": 5,
+    lunch: 15,
+    "jacket-potatoes": 12,
+    "sides-extras": 8,
+    sandwiches: 14,
+    burgers: 9,
+    panini: 9,
+    "kids-menu": 4,
+    drinks: 12,
+  };
+  const menu = Object.entries(sizes).map(([slug, count]) => category(slug, many(slug, count)));
+  const shown = TV_SCREEN_IDS.flatMap((screen) => {
+    const result = buildTvBoard(screen, menu, {}, defaultTvConfig(screen));
+    assert.ok(result);
+    assert.deepEqual(result.omitted, []);
+    assert.ok(result.metrics.name >= TV_SCREENS[screen].minName);
+    return getBoardItemIds(result);
+  });
+  assert.equal(shown.length, 108);
+  assert.equal(new Set(shown).size, 108);
 });
 
 test("text shrinks to fit, then reports what cannot fit instead of paging", () => {
   const small = board([category("a", many("a", 10))]);
-  const fuller = board([category("a", many("a", 16)), category("b", many("b", 13))]);
+  const fuller = board([category("a", many("a", 12)), category("b", many("b", 11))]);
   assert.ok(fuller.metrics.name < small.metrics.name);
   assert.deepEqual(fuller.omitted, []);
 
-  const tooMuch = board(["a", "b", "c", "d"].map((slug) => category(slug, many(slug, 20))));
+  const menu = ["a", "b", "c", "d"].map((slug) => category(slug, many(slug, 20)));
+  const tooMuch = board(menu);
   assert.ok(tooMuch.omitted.length > 0);
-  assert.ok(tooMuch.metrics.name >= 24);
+  assert.ok(tooMuch.metrics.name >= TV_SCREENS["2"].minName);
+  assert.equal(getBoardItemIds(tooMuch).length + tooMuch.omitted.length * 20, 80);
 });
 
 test("a price change keeps every product in the same place", () => {
   const items = many("a", 12);
   const withoutPrices = (value: TvBoard) =>
     JSON.stringify(value, (key, entry) => (key === "prices" ? undefined : entry));
-  const changed = items.map((item) => ({ ...item, basePrice: 12.75 }));
-  assert.equal(
-    withoutPrices(board([category("a", items)])),
-    withoutPrices(board([category("a", changed)])),
-  );
-  assert.equal(
-    board([category("a", changed)]).wide.blocks[0].columns[0][0].prices[0].value,
-    12.75,
-  );
+  const changed = board([
+    category(
+      "a",
+      items.map((item) => ({ ...item, basePrice: 12.75 })),
+    ),
+  ]);
+  assert.equal(withoutPrices(board([category("a", items)])), withoutPrices(changed));
+  assert.equal(blocksOf(changed)[0].lists[0][0].prices[0].value, 12.75);
 });
 
-test("price variants list only the labels in use", () => {
-  const [block] = board([
-    category("sandwiches", [
-      product("egg", { rollPrice: 2.2, baguettePrice: 3.8 }),
-      product("special", { basePrice: 6 }),
+test("price variants share one row under only the labels in use", () => {
+  const [block] = blocksOf(
+    board([
+      category("sandwiches", [
+        product("egg", { rollPrice: 2.2, baguettePrice: 3.8 }),
+        product("special", { basePrice: 6 }),
+      ]),
     ]),
-  ]).wide.blocks;
+  );
   assert.deepEqual(block.priceLabels, ["Roll", "Baguette"]);
-  assert.equal(block.columns.length, 1);
+  assert.equal(block.lists.length, 1);
 });
 
 test("shared descriptions appear once and ones that repeat the name are left out", () => {
-  const items = many("p", 3, { description: "Pressed panini." });
-  const [block] = board([category("panini", items)]).wide.blocks;
+  const menu = [category("panini", many("p", 3, { description: "Pressed panini." }))];
+  const [block] = blocksOf(board(menu));
   assert.equal(block.note, "Pressed panini.");
-  assert.ok(block.columns.flat().every((item) => item.description === ""));
+  assert.ok(block.lists.flat().every((item) => item.description === ""));
+  assert.equal(blocksOf(board(menu, { showDescriptions: false }))[0].note, "");
 
   const repeats = (name: string, description: string) => repeatsName({ name, description });
   assert.ok(repeats("Plain Burger", "Plain burger."));
   assert.ok(repeats("1/4 Pounder with Cheese", "Quarter pounder with cheese."));
   assert.ok(!repeats("Single Brunch", "Burger, egg, onions, chips and beans."));
-
-  const [hidden] = board([category("panini", items)], { showDescriptions: false }).wide.blocks;
-  assert.equal(hidden.note, "");
 });
 
-test("each picture area gets its own photos and the QR code replaces one", () => {
-  const menu = [category("a", many("a", 6)), category("b", many("b", 4))];
-  const withQr = board(menu);
-  const withoutQr = board(menu, { showQr: false });
-  assert.equal(withQr.railPhotos.length, 2);
-  assert.equal(withoutQr.railPhotos.length, 3);
+test("names drop only words their own heading already says", () => {
+  assert.equal(shortName("Egg & Bacon Sandwich", "sandwiches"), "Egg & Bacon");
+  assert.equal(shortName("Jacket Potato with Cheese", "jacket-potatoes"), "Cheese");
+  assert.equal(shortName("Cheese Omelette", "omelettes"), "Cheese");
+  assert.equal(shortName("Cheese Burger", "burgers"), "Cheese Burger");
+  assert.equal(shortName("Egg Sandwich", "breakfast"), "Egg Sandwich");
+  assert.equal(shortName("Sandwich", "sandwiches"), "Sandwich");
+});
 
-  const used = [...withQr.railPhotos, withQr.wide.photos ?? [], withQr.narrow.photos ?? []].flat();
-  assert.ok(used.length > 0);
+test("photo cards take the first seven products and need no photo", () => {
+  const menu = [category("a", many("a", 9)), category("b", many("b", 4))];
+  const result = board(menu, {}, "1", { a0: "/a0.png" });
+  assert.equal(result.cards.length, 7);
+  assert.equal(result.cards[0].photo, "/a0.png");
+  assert.equal(result.cards[1].photo, null);
+  assert.equal(blocksOf(result)[0].lists.flat().length, 2);
+  assert.equal(new Set(getBoardItemIds(result)).size, 13);
+});
+
+test("no photo is shown in two places", () => {
+  const menu = [category("a", many("a", 8, { description: "" }))];
+  const photos = Object.fromEntries(menu[0].products.map(({ id }) => [id, `/${id}.png`]));
+  const result = board(menu, {}, "2", photos);
+  assert.ok(result.columns[0].strip);
+  const used = [
+    ...blocksOf(result).flatMap((block) => block.photos),
+    ...result.columns.flatMap((column) => column.strip?.slots.flat() ?? []),
+  ];
   assert.equal(new Set(used).size, used.length);
-  assert.ok(buildTvBoard(menu, {}, config({ categorySlugs: ["a"] })));
+});
+
+test("a long heading keeps its words instead of its photo", () => {
+  const photos = { a0: "/a0.png" };
+  const menu = [category("a", many("a", 3))];
+  assert.equal(blocksOf(board(menu, {}, "2", photos))[0].photos.length, 1);
+  menu[0].name = "Pancakes, Eggs and Traditional Breakfasts to Share";
+  const [block] = blocksOf(board(menu, {}, "2", photos));
+  assert.equal(block.name, menu[0].name);
+  assert.deepEqual(block.photos, []);
 });

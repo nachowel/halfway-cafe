@@ -1,25 +1,19 @@
 "use client";
 
-import type { TvAccent, TvConfig, TvSize, TvTemplate } from "@/lib/tv/tv-config";
+import type { TvAccent, TvConfig, TvTemplate } from "@/lib/tv/tv-config";
 import { getTvTheme } from "@/lib/tv/tv-theme";
 import { Choice, Panel } from "./controls";
 
 const TEMPLATES: { value: TvTemplate; label: string }[] = [
-  { value: "green-gold", label: "Green & Gold" },
-  { value: "cream", label: "Classic Cream" },
-  { value: "dark", label: "Modern Dark" },
+  { value: "charcoal", label: "Chalkboard" },
+  { value: "green", label: "Dark Green" },
+  { value: "black", label: "Black" },
 ];
 
 const ACCENTS: { value: TvAccent; label: string }[] = [
   { value: "gold", label: "Gold" },
   { value: "orange", label: "Orange" },
   { value: "green", label: "Green" },
-];
-
-const SIZES: { value: TvSize; label: string }[] = [
-  { value: "s", label: "Small" },
-  { value: "m", label: "Medium" },
-  { value: "l", label: "Large" },
 ];
 
 function TemplateSwatch({ template, accent }: { template: TvTemplate; accent: TvAccent }) {
@@ -31,19 +25,12 @@ function TemplateSwatch({ template, accent }: { template: TvTemplate; accent: Tv
       style={{ background: theme.background }}
     >
       <span className="flex flex-1 flex-col gap-1">
-        <span
-          className="h-1/4 border-b-2"
-          style={{ background: theme.rail, borderColor: theme.line }}
-        />
+        <span className="h-1/4" style={{ background: theme.panel }} />
         <span className="mx-1.5 h-1 w-1/2" style={{ background: theme.heading }} />
-        <span className="mx-1.5 h-0.5" style={{ background: theme.line }} />
+        <span className="mx-1.5 h-0.5" style={{ background: theme.text }} />
         <span className="mx-1.5 h-0.5" style={{ background: theme.muted }} />
-        <span className="mx-1.5 h-0.5" style={{ background: theme.muted }} />
+        <span className="mx-1.5 h-0.5" style={{ background: theme.text }} />
       </span>
-      <span
-        className="w-1/5 border-l-2"
-        style={{ background: theme.muted, borderColor: theme.line }}
-      />
     </span>
   );
 }
@@ -70,7 +57,7 @@ export default function TvDesignPanel({
             onChange={(template) => update({ template })}
           />
           <Choice
-            legend="Accent colour (prices and lines)"
+            legend="Heading colour"
             name="tv-accent"
             options={ACCENTS.map((option) => ({
               ...option,
@@ -80,7 +67,7 @@ export default function TvDesignPanel({
                   className="h-5 w-5 rounded-full"
                   style={{
                     background: getTvTheme({ template: config.template, accent: option.value })
-                      .line,
+                      .heading,
                   }}
                 />
               ),
@@ -91,27 +78,10 @@ export default function TvDesignPanel({
         </div>
       </Panel>
 
-      <Panel
-        title="Text size"
-        hint="The text shrinks slightly by itself when the chosen products need more room."
-      >
-        <div className="space-y-5">
-          <Choice
-            legend="Heading size"
-            name="tv-heading-size"
-            options={SIZES}
-            value={config.headingSize}
-            onChange={(headingSize) => update({ headingSize })}
-          />
-          <Choice
-            legend="Product text size"
-            name="tv-item-size"
-            options={SIZES}
-            value={config.itemSize}
-            onChange={(itemSize) => update({ itemSize })}
-          />
-        </div>
-      </Panel>
+      <p className="px-1 text-xs text-neutral-600">
+        Text is always as large as the chosen products allow. Move or hide products to make it
+        larger.
+      </p>
     </div>
   );
 }

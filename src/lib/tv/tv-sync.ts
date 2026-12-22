@@ -12,8 +12,8 @@ export interface TvState {
   version: string;
   config: TvConfig;
   categories: QrMenuCategory[];
-  /** Food photos per category slug, for the moving picture areas. */
-  photos: Record<string, string[]>;
+  /** Photo per product id. */
+  photos: Record<string, string>;
 }
 
 export interface TvSyncSnapshot {
@@ -32,7 +32,6 @@ export function isTvState(value: unknown): value is TvState {
     typeof input.config === "object" &&
     input.config !== null &&
     Array.isArray(input.categories) &&
-    input.categories.length > 0 &&
     typeof input.photos === "object" &&
     input.photos !== null
   );

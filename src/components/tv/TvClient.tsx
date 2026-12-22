@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import TvStage from "@/components/tv/TvStage";
 import { buildTvBoard } from "@/lib/tv/tv-board";
-import { DEFAULT_TV_CONFIG } from "@/lib/tv/tv-config";
+import { defaultTvConfig, type TvScreenId } from "@/lib/tv/tv-config";
 import {
   createTvSync,
   shouldReloadForVersion,
@@ -35,7 +35,7 @@ async function reloadForVersion(loadedVersion: string, liveVersion: string) {
     if (!shouldReloadForVersion(loadedVersion, liveVersion, attempted)) return;
 
     // Never leave a working screen for a page that cannot load.
-    await fetchFresh("/tv");
+    await fetchFresh(window.location.pathname);
     sessionStorage.setItem(RELOAD_KEY, liveVersion);
     window.location.reload();
   } catch {
@@ -46,9 +46,11 @@ async function reloadForVersion(loadedVersion: string, liveVersion: string) {
 export default function TvClient({
   initialState,
   logoSrc,
+  screen,
 }: {
   initialState: TvState | null;
   logoSrc: string;
+  screen: TvScreenId;
 }) {
   const [{ state, connectionLost }, setSnapshot] = useState<TvSyncSnapshot>({
     state: initialState,
@@ -59,7 +61,7 @@ export default function TvClient({
     let loadedVersion = initialState?.version ?? "";
     const sync = createTvSync({
       initial: initialState,
-      load: async () => JSON.parse(await fetchFresh("/api/tv/state")),
+      load: async () => JSON.parse(await fetchFresh(`/api/tv/state?screen=${screen}`)),
       onSnapshot: setSnapshot,
       onVersion: (version) => {
         // A page that started without data adopts the first version it sees.
@@ -77,16 +79,16 @@ export default function TvClient({
       window.removeEventListener("online", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [initialState]);
+  }, [initialState, screen]);
 
-  const config = state?.config ?? DEFAULT_TV_CONFIG;
+  const config = state?.config ?? defaultTvConfig(screen);
   const board = useMemo(
-    () => (state ? buildTvBoard(state.categories, state.photos, state.config) : null),
-    [state],
+    () => (state ? buildTvBoard(screen, state.categories, state.photos, state.config) : null),
+    [screen, state],
   );
 
   return (
-    <main className={styles.screen} style={{ background: getTvTheme(config).rail }}>
+    <main className={styles.screen} style={{ background: getTvTheme(config).background }}>
       <TvStage
         board={board}
         config={config}

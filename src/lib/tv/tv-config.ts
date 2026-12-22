@@ -1,12 +1,51 @@
-export const TV_CONFIG_KEY = "tv_config:main";
+/** The three cafe TVs. `minName` keeps product names readable at that size. */
+export const TV_SCREENS = {
+  "1": {
+    inches: 85,
+    minName: 22,
+    categorySlugs: [
+      "breakfast",
+      "omelettes",
+      "pancakes-eggs",
+      "lunch",
+      "jacket-potatoes",
+      "sides-extras",
+    ],
+    showPhotoCards: true,
+    showDescriptions: true,
+  },
+  "2": {
+    inches: 43,
+    minName: 28,
+    categorySlugs: ["sandwiches", "burgers"],
+    showPhotoCards: false,
+    showDescriptions: true,
+  },
+  "3": {
+    inches: 43,
+    minName: 28,
+    categorySlugs: ["panini", "kids-menu", "drinks"],
+    showPhotoCards: false,
+    showDescriptions: false,
+  },
+} as const;
 
-export const TV_TEMPLATES = ["green-gold", "cream", "dark"] as const;
+export type TvScreenId = keyof typeof TV_SCREENS;
+export const TV_SCREEN_IDS = Object.keys(TV_SCREENS) as TvScreenId[];
+
+export function isTvScreenId(value: unknown): value is TvScreenId {
+  return TV_SCREEN_IDS.some((id) => id === value);
+}
+
+export function tvConfigKey(screen: TvScreenId) {
+  return `tv_config:${screen}`;
+}
+
+export const TV_TEMPLATES = ["charcoal", "green", "black"] as const;
 export const TV_ACCENTS = ["gold", "orange", "green"] as const;
-export const TV_SIZES = ["s", "m", "l"] as const;
 
 export type TvTemplate = (typeof TV_TEMPLATES)[number];
 export type TvAccent = (typeof TV_ACCENTS)[number];
-export type TvSize = (typeof TV_SIZES)[number];
 
 /**
  * What one TV shows. The lists refer to the live menu and never replace it:
@@ -21,26 +60,28 @@ export interface TvConfig {
   hiddenItemIds: string[];
   template: TvTemplate;
   accent: TvAccent;
-  headingSize: TvSize;
-  itemSize: TvSize;
   showLogo: boolean;
   showDescriptions: boolean;
-  showQr: boolean;
+  /** Shows the first products of the first category as cards with photos. */
+  showPhotoCards: boolean;
 }
 
-export const DEFAULT_TV_CONFIG: TvConfig = {
-  schemaVersion: 1,
-  categorySlugs: ["breakfast", "omelettes", "burgers"],
-  itemOrder: [],
-  hiddenItemIds: [],
-  template: "green-gold",
-  accent: "gold",
-  headingSize: "m",
-  itemSize: "m",
-  showLogo: true,
-  showDescriptions: true,
-  showQr: true,
-};
+export type TvConfigs = Record<TvScreenId, TvConfig>;
+
+export function defaultTvConfig(screen: TvScreenId): TvConfig {
+  const { categorySlugs, showPhotoCards, showDescriptions } = TV_SCREENS[screen];
+  return {
+    schemaVersion: 1,
+    categorySlugs: [...categorySlugs],
+    itemOrder: [],
+    hiddenItemIds: [],
+    template: "charcoal",
+    accent: "gold",
+    showLogo: true,
+    showDescriptions,
+    showPhotoCards,
+  };
+}
 
 const MAX_LIST_LENGTH = 1000;
 const MAX_KEY_LENGTH = 100;
@@ -63,11 +104,10 @@ function booleanOr(value: unknown, fallback: boolean) {
   return typeof value === "boolean" ? value : fallback;
 }
 
-export function normalizeTvConfig(value: unknown): TvConfig {
-  if (typeof value !== "object" || value === null) return DEFAULT_TV_CONFIG;
-
+export function normalizeTvConfig(value: unknown, screen: TvScreenId): TvConfig {
+  const defaults = defaultTvConfig(screen);
+  if (typeof value !== "object" || value === null) return defaults;
   const input = value as Record<string, unknown>;
-  const defaults = DEFAULT_TV_CONFIG;
 
   return {
     schemaVersion: 1,
@@ -78,20 +118,18 @@ export function normalizeTvConfig(value: unknown): TvConfig {
     hiddenItemIds: keyList(input.hiddenItemIds),
     template: pick(TV_TEMPLATES, input.template, defaults.template),
     accent: pick(TV_ACCENTS, input.accent, defaults.accent),
-    headingSize: pick(TV_SIZES, input.headingSize, defaults.headingSize),
-    itemSize: pick(TV_SIZES, input.itemSize, defaults.itemSize),
     showLogo: booleanOr(input.showLogo, defaults.showLogo),
     showDescriptions: booleanOr(input.showDescriptions, defaults.showDescriptions),
-    showQr: booleanOr(input.showQr, defaults.showQr),
+    showPhotoCards: booleanOr(input.showPhotoCards, defaults.showPhotoCards),
   };
 }
 
-export function parseTvConfig(value: string | null | undefined): TvConfig {
-  if (!value) return DEFAULT_TV_CONFIG;
+export function parseTvConfig(value: string | null | undefined, screen: TvScreenId): TvConfig {
+  if (!value) return defaultTvConfig(screen);
   try {
-    return normalizeTvConfig(JSON.parse(value));
+    return normalizeTvConfig(JSON.parse(value), screen);
   } catch {
-    return DEFAULT_TV_CONFIG;
+    return defaultTvConfig(screen);
   }
 }
 
