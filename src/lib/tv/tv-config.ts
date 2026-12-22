@@ -1,3 +1,5 @@
+import { categoryTarget, itemTarget, normalizeTvMedia, type TvMedia } from "./tv-media.ts";
+
 /** The three cafe TVs. `minName` keeps product names readable at that size. */
 export const TV_SCREENS = {
   "1": {
@@ -64,7 +66,17 @@ export interface TvConfig {
   showDescriptions: boolean;
   /** Shows the first products of the first category as cards with photos. */
   showPhotoCards: boolean;
+  /** Lists hot and cold drinks under their own headings. */
+  splitDrinks: boolean;
+  /** Images uploaded for this TV. */
+  media: TvMedia[];
+  /** Off shows the first frame of every GIF and animated WebP. */
+  animate: boolean;
+  /** How long an image stays when several share one area. */
+  photoSeconds: number;
 }
+
+export const TV_PHOTO_SECONDS = { min: 3, max: 60, default: 10 } as const;
 
 export type TvConfigs = Record<TvScreenId, TvConfig>;
 
@@ -76,10 +88,14 @@ export function defaultTvConfig(screen: TvScreenId): TvConfig {
     itemOrder: [],
     hiddenItemIds: [],
     template: "charcoal",
-    accent: "gold",
+    accent: "green",
     showLogo: true,
     showDescriptions,
     showPhotoCards,
+    splitDrinks: true,
+    media: [],
+    animate: true,
+    photoSeconds: TV_PHOTO_SECONDS.default,
   };
 }
 
@@ -121,6 +137,13 @@ export function normalizeTvConfig(value: unknown, screen: TvScreenId): TvConfig 
     showLogo: booleanOr(input.showLogo, defaults.showLogo),
     showDescriptions: booleanOr(input.showDescriptions, defaults.showDescriptions),
     showPhotoCards: booleanOr(input.showPhotoCards, defaults.showPhotoCards),
+    splitDrinks: booleanOr(input.splitDrinks, defaults.splitDrinks),
+    media: normalizeTvMedia(input.media),
+    animate: booleanOr(input.animate, defaults.animate),
+    photoSeconds:
+      typeof input.photoSeconds === "number" && Number.isFinite(input.photoSeconds)
+        ? Math.min(TV_PHOTO_SECONDS.max, Math.max(TV_PHOTO_SECONDS.min, input.photoSeconds))
+        : defaults.photoSeconds,
   };
 }
 
@@ -147,4 +170,46 @@ export function moveKey(keys: string[], key: string, offset: -1 | 1): string[] {
   const next = [...keys];
   [next[from], next[to]] = [next[to], next[from]];
   return next;
+}
+
+/**
+ * Shows a category on one TV, or on none. Its uploaded images and hidden
+ * products follow it to the new TV.
+ */
+export function moveTvCategory(
+  configs: TvConfigs,
+  slug: string,
+  itemIds: string[],
+  screen: TvScreenId | null,
+): TvConfigs {
+  const targets = [
+    ...itemIds.map(itemTarget),
+    ...[slug, `${slug}-hot`, `${slug}-cold`].map(categoryTarget),
+  ];
+  const follows = ({ target }: TvMedia) => targets.includes(target);
+  const isItem = (id: string) => itemIds.includes(id);
+  const all = TV_SCREEN_IDS.map((id) => configs[id]);
+
+  return Object.fromEntries(
+    TV_SCREEN_IDS.map((id) => {
+      const config = configs[id];
+      const categorySlugs = config.categorySlugs.filter((entry) => entry !== slug);
+      if (screen === null) return [id, { ...config, categorySlugs }];
+
+      const here = id === screen;
+      const media = config.media.filter((entry) => !follows(entry));
+      const hiddenItemIds = config.hiddenItemIds.filter((entry) => !isItem(entry));
+      return [
+        id,
+        {
+          ...config,
+          categorySlugs: here ? [...categorySlugs, slug] : categorySlugs,
+          media: here ? [...media, ...all.flatMap((entry) => entry.media.filter(follows))] : media,
+          hiddenItemIds: here
+            ? [...hiddenItemIds, ...all.flatMap((entry) => entry.hiddenItemIds.filter(isItem))]
+            : hiddenItemIds,
+        },
+      ];
+    }),
+  ) as TvConfigs;
 }

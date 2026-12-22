@@ -5,15 +5,15 @@ import { getTvTheme } from "@/lib/tv/tv-theme";
 import { Choice, Panel } from "./controls";
 
 const TEMPLATES: { value: TvTemplate; label: string }[] = [
-  { value: "charcoal", label: "Chalkboard" },
+  { value: "charcoal", label: "Charcoal" },
   { value: "green", label: "Dark Green" },
   { value: "black", label: "Black" },
 ];
 
 const ACCENTS: { value: TvAccent; label: string }[] = [
+  { value: "green", label: "Turquoise" },
   { value: "gold", label: "Gold" },
   { value: "orange", label: "Orange" },
-  { value: "green", label: "Green" },
 ];
 
 function TemplateSwatch({ template, accent }: { template: TvTemplate; accent: TvAccent }) {
@@ -44,7 +44,7 @@ export default function TvDesignPanel({
 }) {
   return (
     <div className="space-y-4">
-      <Panel title="Look">
+      <Panel title="Look" hint="Recommended: Charcoal with Turquoise headings on every TV.">
         <div className="space-y-5">
           <Choice
             legend="Template"

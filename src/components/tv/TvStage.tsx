@@ -44,13 +44,26 @@ function Card({ card }: { card: TvBoardCard }) {
   );
 }
 
-function Block({ block, order }: { block: TvBoardBlock; order: number }) {
+function Block({
+  block,
+  order,
+  seconds,
+}: {
+  block: TvBoardBlock;
+  order: number;
+  seconds: number;
+}) {
   return (
     <section data-tv-block={block.slug}>
       <div className={styles.headingRow}>
         <h2 className={styles.heading}>{block.name}</h2>
         {block.photos.length > 0 ? (
-          <TvPhotoSlot photos={block.photos} order={order} className={styles.headingPhoto} />
+          <TvPhotoSlot
+            photos={block.photos}
+            seconds={seconds}
+            order={order}
+            className={styles.headingPhoto}
+          />
         ) : null}
       </div>
       {block.note ? <p className={styles.note}>{block.note}</p> : null}
@@ -84,11 +97,19 @@ function Block({ block, order }: { block: TvBoardBlock; order: number }) {
   );
 }
 
-function Column({ column, order }: { column: TvBoardColumn; order: number }) {
+function Column({
+  column,
+  order,
+  seconds,
+}: {
+  column: TvBoardColumn;
+  order: number;
+  seconds: number;
+}) {
   return (
     <div className={styles.column} style={{ "--spread": column.rowSpread } as CSSProperties}>
       {column.blocks.map((block, index) => (
-        <Block key={block.slug} block={block} order={order + index} />
+        <Block key={block.slug} block={block} order={order + index} seconds={seconds} />
       ))}
       {column.strip ? (
         <div
@@ -97,8 +118,9 @@ function Column({ column, order }: { column: TvBoardColumn; order: number }) {
         >
           {column.strip.slots.map((photos, index) => (
             <TvPhotoSlot
-              key={photos[0]}
+              key={index}
               photos={photos}
+              seconds={seconds}
               order={order + index + 2}
               className={styles.stripPhoto}
             />
@@ -139,8 +161,7 @@ export default function TvStage({
         <>
           <div className={styles.header}>
             {config.showLogo ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img className={styles.logo} src={logoSrc} alt="" />
+              <TvPhotoSlot photos={[logoSrc]} className={styles.logo} />
             ) : null}
             <p className={styles.brandName}>Halfway Cafe</p>
             <p className={styles.allergens}>
@@ -158,7 +179,12 @@ export default function TvStage({
             ) : null}
             <div className={styles.columns}>
               {board.columns.map((column, index) => (
-                <Column key={column.blocks[0].slug} column={column} order={index} />
+                <Column
+                  key={column.blocks[0].slug}
+                  column={column}
+                  order={index}
+                  seconds={config.photoSeconds}
+                />
               ))}
             </div>
           </div>

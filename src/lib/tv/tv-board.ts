@@ -5,6 +5,7 @@ import {
   type QrMenuProduct,
 } from "../qr-menu-data.ts";
 import { TV_SCREENS, applyOrder, type TvConfig, type TvScreenId } from "./tv-config.ts";
+import { categoryTarget, itemTarget, type TvPhotos } from "./tv-media.ts";
 
 /*
  * One fixed 1920x1080 board per TV: nothing pages, rotates or scrolls. Whole
@@ -68,7 +69,10 @@ export interface TvBoardBlock {
   priceLabels: TvPriceLabel[];
   /** One list, or two side by side when every name is short. */
   lists: TvBoardItem[][];
+  /** Photos that take turns beside the heading. */
   photos: string[];
+  /** Photos left over for a strip under the text. */
+  sparePhotos: string[];
 }
 
 export interface TvBoardColumn {
@@ -122,9 +126,30 @@ export function arrangeTvCategories(
   );
 }
 
+const HOT_DRINK =
+  /\b(tea|coffee|cappuccino|latte|mocha|espresso|americano|macchiato|cortado|flat white|hot)\b/i;
+const COLD_DRINK = /\b(iced|cold)\b/i;
+
+/** The menu has one drinks category, so the product name decides. */
+export function isHotDrink(name: string) {
+  return HOT_DRINK.test(name) && !COLD_DRINK.test(name);
+}
+
+function splitDrinks(category: QrMenuCategory): QrMenuCategory[] {
+  if (category.slug !== "drinks") return [category];
+  const part = (key: string, name: string, hot: boolean) => ({
+    ...category,
+    slug: `drinks-${key}`,
+    name,
+    products: category.products.filter((product) => isHotDrink(product.name) === hot),
+  });
+  const parts = [part("hot", "Hot Drinks", true), part("cold", "Cold Drinks", false)];
+  return parts.every(({ products }) => products.length > 0) ? parts : [category];
+}
+
 export function selectTvCategories(
   categories: QrMenuCategory[],
-  config: Pick<TvConfig, "categorySlugs" | "itemOrder" | "hiddenItemIds">,
+  config: Pick<TvConfig, "categorySlugs" | "itemOrder" | "hiddenItemIds" | "splitDrinks">,
 ): QrMenuCategory[] {
   return arrangeTvCategories(categories, config)
     .filter((category) => config.categorySlugs.includes(category.slug))
@@ -132,7 +157,8 @@ export function selectTvCategories(
       ...category,
       products: category.products.filter((product) => !config.hiddenItemIds.includes(product.id)),
     }))
-    .filter((category) => category.products.length > 0);
+    .filter((category) => category.products.length > 0)
+    .flatMap((category) => (config.splitDrinks ? splitDrinks(category) : [category]));
 }
 
 const FILLER_WORDS = new Set(["a", "and", "classic", "served", "traditional", "with"]);
@@ -176,14 +202,40 @@ function toItem(product: QrMenuProduct, slug: string, showDescription: boolean):
   };
 }
 
+type PhotoSource = ReturnType<typeof createPhotoSource>;
+
+/** Uploaded images come before website photos, for a product or a category. */
+function createPhotoSource({ products, media }: TvPhotos, config: TvConfig) {
+  const uploaded = (target: string) =>
+    config.media
+      .filter((entry) => entry.target === target)
+      .flatMap(({ publicId }) => media[publicId] ?? [])
+      .map((url) => (config.animate ? url.src : url.still));
+  return {
+    category: (slug: string) => uploaded(categoryTarget(slug)),
+    uploadedItem: (id: string) => uploaded(itemTarget(id)).slice(0, 1),
+    item: (id: string) => uploaded(itemTarget(id))[0] ?? products[id] ?? null,
+  };
+}
+
 function toBlock(
   { slug, name, products }: QrMenuCategory,
-  photos: Record<string, string>,
+  source: PhotoSource,
   showDescriptions: boolean,
 ): TvBoardBlock {
   const shared =
     products.length > 1 && products.every((item) => item.description === products[0].description);
   const items = products.map((product) => toItem(product, slug, showDescriptions && !shared));
+  const unique = (photos: string[]) => Array.from(new Set(photos));
+  const chosen = unique([
+    ...source.category(slug),
+    ...products.flatMap(({ id }) => source.uploadedItem(id)),
+  ]);
+  const others = unique(products.flatMap(({ id }) => source.item(id) ?? [])).filter(
+    (photo) => !chosen.includes(photo),
+  );
+  // Images chosen by the admin are not mixed with website photos beside the heading.
+  const heading = (chosen.length > 0 ? chosen : others).slice(0, PHOTOS_PER_SLOT);
 
   return {
     slug,
@@ -193,7 +245,8 @@ function toBlock(
       items.some((item) => item.prices.some((price) => price.label === label)),
     ),
     lists: [items],
-    photos: Array.from(new Set(products.flatMap((product) => photos[product.id] ?? []))),
+    photos: heading,
+    sparePhotos: [...chosen, ...others].filter((photo) => !heading.includes(photo)),
   };
 }
 
@@ -365,13 +418,9 @@ function dealPhotos(photos: string[], slotCount: number) {
 
 function finishColumn(column: PlacedBlock[], m: TvBoardMetrics, height: number): TvBoardColumn {
   let spare = height - columnHeight(column, m.blockGap);
-  const blocks = column.map(({ block }) => ({
-    ...block,
-    photos: block.photos.slice(0, PHOTOS_PER_SLOT),
-  }));
 
   let strip: TvBoardColumn["strip"] = null;
-  const extraPhotos = column.flatMap(({ block }) => block.photos.slice(PHOTOS_PER_SLOT));
+  const extraPhotos = column.flatMap(({ block }) => block.sparePhotos);
   if (spare >= STRIP_MIN + m.blockGap && extraPhotos.length >= STRIP_SLOTS) {
     const stripHeight = Math.min(STRIP_MAX, spare - m.blockGap);
     strip = { height: stripHeight, slots: dealPhotos(extraPhotos, STRIP_SLOTS) };
@@ -380,7 +429,7 @@ function finishColumn(column: PlacedBlock[], m: TvBoardMetrics, height: number):
 
   const rows = sum(column.map((block) => block.rows));
   return {
-    blocks,
+    blocks: column.map(({ block }) => block),
     strip,
     rowSpread: Math.min(Math.round(m.name * 0.5), Math.floor(spare / rows)),
   };
@@ -389,10 +438,10 @@ function finishColumn(column: PlacedBlock[], m: TvBoardMetrics, height: number):
 export function buildTvBoard(
   screen: TvScreenId,
   categories: QrMenuCategory[],
-  /** Photo per product id. */
-  photos: Record<string, string>,
+  photos: TvPhotos,
   config: TvConfig,
 ): TvBoard | null {
+  const source = createPhotoSource(photos, config);
   let selected = selectTvCategories(categories, config);
   if (selected.length === 0) return null;
 
@@ -401,13 +450,13 @@ export function buildTvBoard(
     const [first, ...others] = selected;
     cards = first.products.slice(0, MAX_CARDS).map((product) => ({
       ...toItem(product, first.slug, config.showDescriptions),
-      photo: photos[product.id] ?? null,
+      photo: source.item(product.id),
     }));
     const rest = first.products.slice(MAX_CARDS);
     selected = rest.length > 0 ? [{ ...first, products: rest }, ...others] : others;
   }
 
-  const blocks = selected.map((category) => toBlock(category, photos, config.showDescriptions));
+  const blocks = selected.map((category) => toBlock(category, source, config.showDescriptions));
   const height = CONTENT_HEIGHT - cardsHeight(cards);
   const omitted: TvBoardBlock[] = [];
   const { minName } = TV_SCREENS[screen];
@@ -433,5 +482,17 @@ export function getBoardItemIds(board: TvBoard | null): string[] {
     ...board.columns.flatMap((column) =>
       column.blocks.flatMap((block) => block.lists.flat().map((item) => item.id)),
     ),
+  ];
+}
+
+/** Every photo the board can show, to tell the admin which uploads are in use. */
+export function getBoardPhotos(board: TvBoard | null): string[] {
+  if (!board) return [];
+  return [
+    ...board.cards.flatMap((card) => card.photo ?? []),
+    ...board.columns.flatMap((column) => [
+      ...column.blocks.flatMap((block) => block.photos),
+      ...(column.strip?.slots.flat() ?? []),
+    ]),
   ];
 }

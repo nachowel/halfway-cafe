@@ -19,7 +19,7 @@ function state(name = "Drinks", version = "v1"): TvState {
     version,
     config: defaultTvConfig("3"),
     categories: [{ id: "1", name, slug: "drinks", sortOrder: 0, products: [] }],
-    photos: {},
+    photos: { products: {}, media: {} },
   };
 }
 
@@ -124,7 +124,7 @@ test("only complete ready payloads are accepted", () => {
   assert.equal(isTvState(state()), true);
   assert.equal(isTvState({ ...state(), categories: [] }), true, "a TV may be left empty");
   assert.equal(isTvState({ ...state(), categories: undefined }), false);
-  assert.equal(isTvState({ ...state(), photos: null }), false);
+  assert.equal(isTvState({ ...state(), photos: {} }), false);
   assert.equal(isTvState("<html>"), false);
 });
 

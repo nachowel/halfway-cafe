@@ -43,7 +43,7 @@ test("an admin saves corrected settings for all TVs in one write", async () => {
   const { result, writes } = await save(INPUT);
   assert.ok(result.ok);
   assert.equal(result.configs["1"].template, "black");
-  assert.equal(result.configs["2"].accent, "gold");
+  assert.equal(result.configs["2"].accent, "green");
   assert.equal(writes.length, 1);
   assert.deepEqual(
     writes[0].map((row) => row.key),

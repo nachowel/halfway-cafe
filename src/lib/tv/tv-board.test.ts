@@ -9,9 +9,12 @@ import {
   type TvConfig,
   type TvScreenId,
 } from "./tv-config.ts";
+import type { TvMedia } from "./tv-media.ts";
 import {
   buildTvBoard,
+  getBoardPhotos,
   getBoardItemIds,
+  isHotDrink,
   repeatsName,
   selectTvCategories,
   shortName,
@@ -49,9 +52,21 @@ function board(
 ): TvBoard {
   const categorySlugs = categories.map(({ slug }) => slug);
   const config = { ...defaultTvConfig(screen), categorySlugs, ...changes };
-  const result = buildTvBoard(screen, categories, photos, config);
+  const media = Object.fromEntries(
+    config.media.map(({ publicId }) => [
+      publicId,
+      { src: `${publicId}-moving`, still: `${publicId}-still` },
+    ]),
+  );
+  const result = buildTvBoard(screen, categories, { products: photos, media }, config);
   assert.ok(result);
   return result;
+}
+
+const NO_PHOTOS = { products: {}, media: {} };
+
+function upload(publicId: string, target: string): TvMedia {
+  return { publicId, version: 1, format: "gif", animated: true, label: "", target };
 }
 
 const blocksOf = (value: TvBoard) => value.columns.flatMap((column) => column.blocks);
@@ -67,6 +82,7 @@ test("a TV shows only its chosen categories, in its own order", () => {
     categorySlugs: ["lunch", "removed-category", "drinks"],
     itemOrder: ["stew", "pie"],
     hiddenItemIds: ["cola"],
+    splitDrinks: true,
   });
 
   assert.deepEqual(
@@ -78,7 +94,7 @@ test("a TV shows only its chosen categories, in its own order", () => {
   );
   assert.deepEqual(menu, before);
   const empty = { ...defaultTvConfig("1"), categorySlugs: [] };
-  assert.equal(buildTvBoard("1", menu, {}, empty), null);
+  assert.equal(buildTvBoard("1", menu, NO_PHOTOS, empty), null);
 });
 
 test("the default TVs together show a full-size menu, each product once", () => {
@@ -97,7 +113,7 @@ test("the default TVs together show a full-size menu, each product once", () => 
   };
   const menu = Object.entries(sizes).map(([slug, count]) => category(slug, many(slug, count)));
   const shown = TV_SCREEN_IDS.flatMap((screen) => {
-    const result = buildTvBoard(screen, menu, {}, defaultTvConfig(screen));
+    const result = buildTvBoard(screen, menu, NO_PHOTOS, defaultTvConfig(screen));
     assert.ok(result);
     assert.deepEqual(result.omitted, []);
     assert.ok(result.metrics.name >= TV_SCREENS[screen].minName);
@@ -199,4 +215,42 @@ test("a long heading keeps its words instead of its photo", () => {
   const [block] = blocksOf(board(menu, {}, "2", photos));
   assert.equal(block.name, menu[0].name);
   assert.deepEqual(block.photos, []);
+});
+
+test("drinks can be listed as hot and cold without losing any", () => {
+  const names = ["Tea", "Latte", "Hot Chocolate", "Cans", "Iced Coffee", "Milkshake", "Red Bull"];
+  assert.deepEqual(names.filter(isHotDrink), ["Tea", "Latte", "Hot Chocolate"]);
+
+  const menu = [category("drinks", names.map((name) => product(name, { name })))];
+  const split = board(menu);
+  assert.deepEqual(blocksOf(split).map((block) => block.name).sort(), ["Cold Drinks", "Hot Drinks"]);
+  assert.deepEqual(getBoardItemIds(split).sort(), [...names].sort());
+  assert.deepEqual(blocksOf(board(menu, { splitDrinks: false })).map(({ slug }) => slug), ["drinks"]);
+
+  const coldOnly = [category("drinks", [product("cans", { name: "Cans" })])];
+  assert.deepEqual(blocksOf(board(coldOnly)).map(({ slug }) => slug), ["drinks"]);
+});
+
+test("uploaded images replace website photos without moving any text", () => {
+  const menu = [category("a", many("a", 9)), category("b", many("b", 6))];
+  const photos = Object.fromEntries(menu.flatMap((c) => c.products.map(({ id }) => [id, `/${id}`])));
+  const media = [upload("steam", "category:b"), upload("egg", "item:a1"), upload("old", "item:gone")];
+  const plain = board(menu, {}, "1", photos);
+  const moving = board(menu, { media }, "1", photos);
+
+  const b = blocksOf(moving).find((block) => block.slug === "b");
+  assert.deepEqual(b?.photos, ["steam-moving"]);
+  assert.equal(moving.cards[1].photo, "egg-moving");
+  assert.equal(moving.cards[0].photo, "/a0");
+  assert.ok(!getBoardPhotos(moving).includes("old-moving"));
+
+  const still = getBoardPhotos(board(menu, { media, animate: false }, "1", photos));
+  assert.ok(still.includes("steam-still") && still.includes("egg-still"));
+  assert.ok(!still.some((photo) => photo.endsWith("-moving")));
+
+  const text = (value: TvBoard) =>
+    JSON.stringify(value, (key, entry) =>
+      ["photo", "photos", "sparePhotos", "strip"].includes(key) ? undefined : entry,
+    );
+  assert.equal(text(moving), text(plain));
 });

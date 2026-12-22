@@ -238,6 +238,14 @@ export default function TvContentPanel({
             checked={config.showPhotoCards}
             onChange={(showPhotoCards) => update({ showPhotoCards })}
           />
+          {config.categorySlugs.includes("drinks") ? (
+            <Toggle
+              label="Separate hot and cold drinks"
+              hint="Sorted by product name. The website keeps one Drinks category."
+              checked={config.splitDrinks}
+              onChange={(splitDrinks) => update({ splitDrinks })}
+            />
+          ) : null}
           <Toggle
             label="Logo"
             checked={config.showLogo}

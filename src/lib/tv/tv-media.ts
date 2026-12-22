@@ -1,0 +1,132 @@
+/**
+ * Images uploaded for the TVs. Only this reference is saved; the server turns
+ * it into signed delivery URLs. Safe to import in the browser.
+ */
+export const TV_MEDIA_FORMATS = ["gif", "webp", "jpg", "png"] as const;
+export type TvMediaFormat = (typeof TV_MEDIA_FORMATS)[number];
+
+export const TV_MEDIA_MAX_BYTES = 10 * 1024 * 1024;
+const MAX_MEDIA = 60;
+const PUBLIC_ID = /^halfway-cafe\/tv\/[a-z0-9][a-z0-9-]{0,120}$/;
+const TARGET = /^(category|item):[A-Za-z0-9_-]{1,100}$/;
+
+export interface TvMedia {
+  publicId: string;
+  version: number;
+  format: TvMediaFormat;
+  animated: boolean;
+  /** File name, shown in the admin only. */
+  label: string;
+  /** "category:<slug>" for the photo beside a heading, "item:<id>" for a product. */
+  target: string;
+}
+
+export interface TvMediaUrl {
+  src: string;
+  /** First frame, used when moving images are turned off. */
+  still: string;
+}
+
+export interface TvPhotos {
+  /** Website photo per product id. */
+  products: Record<string, string>;
+  /** Uploaded images per public ID. */
+  media: Record<string, TvMediaUrl>;
+}
+
+export const categoryTarget = (slug: string) => `category:${slug}`;
+export const itemTarget = (id: string) => `item:${id}`;
+
+export function isTvMediaPublicId(value: unknown): value is string {
+  return typeof value === "string" && PUBLIC_ID.test(value);
+}
+
+export function isTvMediaFormat(value: unknown): value is TvMediaFormat {
+  return TV_MEDIA_FORMATS.some((format) => format === value);
+}
+
+export function normalizeTvMedia(value: unknown): TvMedia[] {
+  if (!Array.isArray(value)) return [];
+  const media: TvMedia[] = [];
+  for (const entry of value) {
+    if (typeof entry !== "object" || entry === null) continue;
+    const { publicId, version, format, animated, label, target } = entry as Record<string, unknown>;
+    if (
+      !isTvMediaPublicId(publicId) ||
+      !Number.isSafeInteger(version) ||
+      (version as number) < 1 ||
+      !isTvMediaFormat(format) ||
+      typeof target !== "string" ||
+      !TARGET.test(target) ||
+      media.some((known) => known.publicId === publicId)
+    ) {
+      continue;
+    }
+    media.push({
+      publicId,
+      version: version as number,
+      format,
+      animated: animated === true,
+      label: typeof label === "string" ? label.slice(0, 80) : "",
+      target,
+    });
+  }
+  return media.slice(0, MAX_MEDIA);
+}
+
+/** A product has one image; a category heading can take turns between several. */
+export function assignTvMedia(media: TvMedia[], added: TvMedia): TvMedia[] {
+  const others = media.filter(
+    (entry) =>
+      entry.publicId !== added.publicId &&
+      !(added.target.startsWith("item:") && entry.target === added.target),
+  );
+  return [...others, added];
+}
+
+function ascii(bytes: Uint8Array, start: number, end: number) {
+  return String.fromCharCode(...Array.from(bytes.subarray(start, end)));
+}
+
+/** Counts up to two frames, which is enough to know a GIF moves. */
+function isAnimatedGif(bytes: Uint8Array) {
+  const tableSize = (flags: number) => (flags & 0x80 ? 3 * 2 ** ((flags & 7) + 1) : 0);
+  let at = 13 + tableSize(bytes[10]);
+  let frames = 0;
+  while (at < bytes.length) {
+    const block = bytes[at];
+    if (block === 0x2c) {
+      frames += 1;
+      if (frames > 1) return true;
+      at += 10 + tableSize(bytes[at + 9]) + 1;
+    } else if (block === 0x21) {
+      at += 2;
+    } else {
+      return false;
+    }
+    while (bytes[at] > 0) at += bytes[at] + 1;
+    at += 1;
+  }
+  return false;
+}
+
+/** Reads the file itself, so a renamed video or document is refused. */
+export function inspectTvImage(
+  bytes: Uint8Array,
+): { format: TvMediaFormat; animated: boolean } | null {
+  if (bytes.length < 21) return null;
+  if (/^GIF8[79]a$/.test(ascii(bytes, 0, 6))) {
+    return { format: "gif", animated: isAnimatedGif(bytes) };
+  }
+  if (ascii(bytes, 0, 4) === "RIFF" && ascii(bytes, 8, 12) === "WEBP") {
+    const animated = ascii(bytes, 12, 16) === "VP8X" && (bytes[20] & 0x02) !== 0;
+    return { format: "webp", animated };
+  }
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return { format: "jpg", animated: false };
+  }
+  if (bytes[0] === 0x89 && ascii(bytes, 1, 4) === "PNG") {
+    return { format: "png", animated: false };
+  }
+  return null;
+}

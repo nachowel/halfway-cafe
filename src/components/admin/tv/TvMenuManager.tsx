@@ -9,15 +9,18 @@ import { buildTvBoard, getBoardItemIds } from "@/lib/tv/tv-board";
 import {
   TV_SCREENS,
   TV_SCREEN_IDS,
+  moveTvCategory,
   type TvConfig,
   type TvConfigs,
   type TvScreenId,
 } from "@/lib/tv/tv-config";
+import { assignTvMedia, type TvMedia, type TvMediaUrl, type TvPhotos } from "@/lib/tv/tv-media";
 import TvContentPanel from "./TvContentPanel";
 import TvDesignPanel from "./TvDesignPanel";
+import TvMediaPanel from "./TvMediaPanel";
 import TvPreview, { TvPreviewDialog } from "./TvPreview";
 
-const TABS = ["Content", "Design"] as const;
+const TABS = ["Content", "Media", "Design"] as const;
 const LEAVE_WARNING = "You have unsaved TV changes. Leave without saving?";
 
 /** Warns before a reload, a closed tab or an admin link loses the draft. */
@@ -50,16 +53,17 @@ export default function TvMenuManager({
   fontClassName,
   initialConfigs,
   logoSrc,
-  photos,
+  photos: initialPhotos,
 }: {
   categories: QrMenuCategory[];
   fontClassName: string;
   initialConfigs: TvConfigs;
   logoSrc: string;
-  photos: Record<string, string>;
+  photos: TvPhotos;
 }) {
   const [saved, setSaved] = useState(initialConfigs);
   const [drafts, setDrafts] = useState(initialConfigs);
+  const [photos, setPhotos] = useState(initialPhotos);
   const [screen, setScreen] = useState<TvScreenId>("1");
   const [tab, setTab] = useState<(typeof TABS)[number]>("Content");
   const [enlarged, setEnlarged] = useState(false);
@@ -96,16 +100,22 @@ export default function TvMenuManager({
 
   /** A category lives on one TV, so showing it here takes it off the others. */
   function toggleCategory(slug: string, visible: boolean) {
-    setDrafts(
-      (current) =>
-        Object.fromEntries(
-          TV_SCREEN_IDS.map((id) => {
-            const others = current[id].categorySlugs.filter((entry) => entry !== slug);
-            const categorySlugs = visible && id === screen ? [...others, slug] : others;
-            return [id, { ...current[id], categorySlugs }];
-          }),
-        ) as TvConfigs,
-    );
+    const items = categories.find((category) => category.slug === slug)?.products ?? [];
+    const ids = items.map((product) => product.id);
+    setDrafts((current) => moveTvCategory(current, slug, ids, visible ? screen : null));
+    setMessage(null);
+  }
+
+  /** `screen` is the TV that was open when the upload began. */
+  function addImage(media: TvMedia, url: TvMediaUrl, replacedId: string | null) {
+    setPhotos((current) => ({
+      ...current,
+      media: { ...current.media, [media.publicId]: url },
+    }));
+    setDrafts((current) => {
+      const kept = current[screen].media.filter(({ publicId }) => publicId !== replacedId);
+      return { ...current, [screen]: { ...current[screen], media: assignTvMedia(kept, media) } };
+    });
     setMessage(null);
   }
 
@@ -215,6 +225,16 @@ export default function TvMenuManager({
               configs={drafts}
               screen={screen}
               toggleCategory={toggleCategory}
+              update={update}
+            />
+          ) : tab === "Media" ? (
+            <TvMediaPanel
+              key={screen}
+              board={board}
+              categories={categories}
+              config={config}
+              mediaUrls={photos.media}
+              onUploaded={addImage}
               update={update}
             />
           ) : (

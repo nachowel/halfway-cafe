@@ -9,7 +9,7 @@ import {
   type TvConfigs,
   type TvScreenId,
 } from "./tv-config";
-import { getTvPhotos } from "./tv-photos.server";
+import { getTvMediaUrls, getTvPhotos } from "./tv-photos.server";
 import type { TvState } from "./tv-sync";
 
 async function loadTvConfigs(): Promise<TvConfigs> {
@@ -34,16 +34,22 @@ async function loadTvConfigs(): Promise<TvConfigs> {
 /** Everything the admin needs; null when the menu or settings cannot be verified. */
 export async function getTvAdminState() {
   try {
-    const [menu, configs, photos] = await Promise.all([
+    const [menu, configs, products] = await Promise.all([
       getQrMenuData(),
       loadTvConfigs(),
       getTvPhotos(),
     ]);
-    return menu.status === "ready" ? { categories: menu.categories, configs, photos } : null;
+    if (menu.status !== "ready") return null;
+    const photos = { products, media: getTvMediaUrls(configs) };
+    return { categories: menu.categories, configs, photos };
   } catch {
     console.error("TV state unavailable: settings could not be read.");
     return null;
   }
+}
+
+function only<T>(record: Record<string, T>, keys: string[]): Record<string, T> {
+  return Object.fromEntries(keys.flatMap((key) => (record[key] ? [[key, record[key]]] : [])));
 }
 
 export async function getTvState(screen: TvScreenId): Promise<TvState | null> {
@@ -57,10 +63,15 @@ export async function getTvState(screen: TvScreenId): Promise<TvState | null> {
     version: process.env.VERCEL_GIT_COMMIT_SHA?.trim() ?? "",
     config,
     categories,
-    photos: Object.fromEntries(
-      categories.flatMap(({ products }) =>
-        products.flatMap(({ id }) => (state.photos[id] ? [[id, state.photos[id]]] : [])),
+    photos: {
+      products: only(
+        state.photos.products,
+        categories.flatMap(({ products }) => products.map(({ id }) => id)),
       ),
-    ),
+      media: only(
+        state.photos.media,
+        config.media.map(({ publicId }) => publicId),
+      ),
+    },
   };
 }

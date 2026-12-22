@@ -22,7 +22,20 @@ const TEMPLATES: Record<TvTemplate, Pick<TvTheme, "background" | "panel" | "rule
 const HEADINGS: Record<TvAccent, string> = {
   gold: "#ffc53d",
   orange: "#ff9257",
-  green: "#5fe0a4",
+  green: "#4fe0c0",
+};
+
+/** Gold headings need paler prices, so the two are told apart. */
+const PRICES: Record<TvAccent, string> = {
+  gold: "#ffe88a",
+  orange: "#ffe88a",
+  green: "#ffcf5c",
+};
+
+const NOTES: Record<TvAccent, string> = {
+  gold: "#ff9c6b",
+  orange: "#ffc53d",
+  green: "#9ed8cb",
 };
 
 export function getTvTheme({ template, accent }: Pick<TvConfig, "template" | "accent">): TvTheme {
@@ -30,8 +43,8 @@ export function getTvTheme({ template, accent }: Pick<TvConfig, "template" | "ac
     ...TEMPLATES[template],
     text: "#ffffff",
     muted: "#c6ccd1",
-    price: "#ffe88a",
+    price: PRICES[accent],
     heading: HEADINGS[accent],
-    note: accent === "orange" ? "#ffc53d" : "#ff9c6b",
+    note: NOTES[accent],
   };
 }

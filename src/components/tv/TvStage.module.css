@@ -31,7 +31,6 @@
   width: calc(var(--u) * 44);
   height: calc(var(--u) * 44);
   border-radius: calc(var(--u) * 8);
-  object-fit: contain;
 }
 
 .brandName {
@@ -201,14 +200,15 @@
   line-height: calc(var(--u) * var(--m-nameLine));
 }
 
-/* Dots lead the eye from the name to its price. */
+/* Faint dots lead the eye from the name to its price. */
 .name::after {
   flex: 1;
   align-self: flex-end;
   height: calc(var(--u) * var(--m-name) * 0.36);
   margin: 0 calc(var(--u) * var(--b-leaderAfter)) 0 calc(var(--u) * var(--b-leaderBefore));
-  background: radial-gradient(circle, var(--tv-rule) 32%, transparent 38%) left top /
-    calc(var(--u) * 12) calc(var(--u) * 6) repeat-x;
+  background: radial-gradient(circle, var(--tv-rule) 22%, transparent 30%) left top /
+    calc(var(--u) * 14) calc(var(--u) * 6) repeat-x;
+  opacity: 0.75;
   content: "";
 }
 
@@ -242,7 +242,6 @@
   position: relative;
   flex-shrink: 0;
   overflow: hidden;
-  background: #fff;
   /* Movement inside can never affect the layout outside. */
   contain: strict;
 }
@@ -257,12 +256,6 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0;
-  transition: opacity 1.2s ease-in-out;
-}
-
-.photo img[data-active="true"] {
-  opacity: 1;
 }
 
 .cardPhoto {

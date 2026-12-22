@@ -1,53 +1,106 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 
 import styles from "./TvStage.module.css";
 
-const PHOTO_SECONDS = 9;
+const FADE_MS = 1200;
+const LOAD_TIMEOUT_MS = 45_000;
+const RETRY_MS = 60_000;
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** Resolves only when the whole image has arrived and can be painted at once. */
+async function loadImage(src: string) {
+  const image = new Image();
+  image.alt = "";
+  image.src = src;
+  await Promise.race([
+    image.decode(),
+    wait(LOAD_TIMEOUT_MS).then(() => Promise.reject(new Error("Image timed out"))),
+  ]);
+  return image;
+}
+
+/** Fades the new image in on top, then removes what it covered. */
+async function reveal(frame: HTMLElement, image: HTMLImageElement) {
+  frame.append(image);
+  frame.dataset.empty = "false";
+  await image
+    .animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: "ease-in-out" })
+    .finished.catch(() => undefined);
+  while (image.parentElement && image.previousSibling) image.previousSibling.remove();
+}
 
 /**
- * The only moving part of the board. Photos, GIFs or animated WebPs cross-fade
- * inside a small fixed frame, so nothing around them can shift. Keeping the
- * timer here also means a change never re-renders the menu text.
+ * The only moving part of the board: photos, GIFs or animated WebPs in a small
+ * fixed frame. The current image stays until the next one has fully loaded, and
+ * the frame is invisible until its first image is ready. The images are placed
+ * outside React, so a change never re-renders the menu text.
  */
 export default function TvPhotoSlot({
   photos,
+  seconds = 10,
   order = 0,
   className,
 }: {
   photos: string[];
+  seconds?: number;
   /** Staggers the frames so they do not all change at once. */
   order?: number;
   className: string;
 }) {
-  const [index, setIndex] = useState(0);
-  const [failed, setFailed] = useState<string[]>([]);
-  const playable = photos.filter((photo) => !failed.includes(photo));
-  const count = playable.length;
+  const frameRef = useRef<HTMLDivElement>(null);
+  // A menu refresh sends the same photos in a new array; keep playing.
+  const list = photos.join("\n");
 
   useEffect(() => {
-    if (count < 2) return;
-    let id = setTimeout(function next() {
-      setIndex((current) => current + 1);
-      id = setTimeout(next, PHOTO_SECONDS * 1000);
-    }, (PHOTO_SECONDS + order * 1.5) * 1000);
-    return () => clearTimeout(id);
-  }, [count, order]);
+    const frame = frameRef.current;
+    if (!frame) return;
+    const sources = list ? list.split("\n") : [];
+    if (sources.length === 0) {
+      frame.replaceChildren();
+      frame.dataset.empty = "true";
+      return;
+    }
+
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const retryAt = new Map<string, number>();
+
+    async function play(position: number, failures: number) {
+      const src = sources[position % sources.length];
+      const current = frame!.lastElementChild?.getAttribute("src");
+      let shown = src === current;
+      if (!shown && (retryAt.get(src) ?? 0) <= Date.now()) {
+        try {
+          const image = await loadImage(src);
+          if (stopped) return;
+          void reveal(frame!, image);
+          shown = true;
+        } catch {
+          retryAt.set(src, Date.now() + RETRY_MS);
+        }
+      }
+      if (stopped || (shown && sources.length === 1)) return;
+
+      const missed = shown ? 0 : failures + 1;
+      const everyImageFailed = missed >= sources.length;
+      const stagger = position === 0 ? order * 1500 : 0;
+      timer = setTimeout(
+        () => void play(position + 1, everyImageFailed ? 0 : missed),
+        everyImageFailed ? RETRY_MS : shown ? seconds * 1000 + stagger : 0,
+      );
+    }
+
+    void play(0, 0);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [list, order, seconds]);
 
   return (
-    <div className={`${styles.photo} ${className}`} data-tv-photo data-empty={count === 0}>
-      {playable.map((photo, position) => (
-        // Signed Cloudinary URLs are delivered directly, not through next/image.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          key={photo}
-          src={photo}
-          alt=""
-          data-active={position === index % count}
-          onError={() => setFailed((current) => [...current, photo])}
-        />
-      ))}
-    </div>
+    <div ref={frameRef} className={`${styles.photo} ${className}`} data-tv-photo data-empty="true" />
   );
 }

@@ -7,6 +7,7 @@ import {
   defaultTvConfig,
   isTvScreenId,
   moveKey,
+  moveTvCategory,
   normalizeTvConfig,
   parseTvConfig,
   tvConfigKey,
@@ -39,6 +40,9 @@ test("valid settings are kept and unsafe values are corrected", () => {
         accent: "url(evil)",
         showLogo: false,
         showDescriptions: "no",
+        animate: false,
+        photoSeconds: 0,
+        media: [{ publicId: "other/file" }],
         unknown: true,
       },
       "1",
@@ -48,6 +52,8 @@ test("valid settings are kept and unsafe values are corrected", () => {
       categorySlugs: ["drinks"],
       template: "black",
       showLogo: false,
+      animate: false,
+      photoSeconds: 3,
     },
   );
 });
@@ -69,4 +75,36 @@ test("ordering puts listed entries first and moves stop at the ends", () => {
   assert.deepEqual(moveKey(["a", "b"], "a", -1), ["a", "b"]);
   assert.deepEqual(moveKey(["a", "b"], "b", 1), ["a", "b"]);
   assert.deepEqual(moveKey(["a", "b"], "gone", 1), ["a", "b"]);
+});
+
+test("a category takes its images and hidden products to its new TV", () => {
+  const media = (publicId: string, target: string) =>
+    ({ publicId, version: 1, format: "gif", animated: true, label: "", target }) as const;
+  const configs = {
+    "1": defaultTvConfig("1"),
+    "2": { ...defaultTvConfig("2"), media: [media("burger", "item:plain-burger")] },
+    "3": {
+      ...defaultTvConfig("3"),
+      hiddenItemIds: ["tea", "ham-panini"],
+      media: [
+        media("hot", "category:drinks-hot"),
+        media("cup", "item:tea"),
+        media("panini", "category:panini"),
+      ],
+    },
+  };
+  const ids = (list: { publicId: string }[]) => list.map(({ publicId }) => publicId);
+
+  const moved = moveTvCategory(configs, "drinks", ["tea", "cola"], "2");
+  assert.deepEqual(moved["2"].categorySlugs, ["sandwiches", "burgers", "drinks"]);
+  assert.deepEqual(ids(moved["2"].media), ["burger", "hot", "cup"]);
+  assert.deepEqual(moved["2"].hiddenItemIds, ["tea"]);
+  assert.deepEqual(ids(moved["3"].media), ["panini"]);
+  assert.deepEqual(moved["3"].hiddenItemIds, ["ham-panini"]);
+  assert.deepEqual(moved["1"], configs["1"]);
+
+  const off = moveTvCategory(configs, "drinks", ["tea", "cola"], null);
+  assert.deepEqual(off["3"].categorySlugs, ["panini", "kids-menu"]);
+  const back = moveTvCategory(off, "drinks", ["tea", "cola"], "3");
+  assert.deepEqual(ids(back["3"].media).sort(), ["cup", "hot", "panini"]);
 });
