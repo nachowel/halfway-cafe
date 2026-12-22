@@ -12,7 +12,7 @@ import {
   type TvScreenId,
 } from "@/lib/tv/tv-config";
 import { arrangeTvCategories } from "@/lib/tv/tv-board";
-import { Panel, Toggle } from "./controls";
+import { ICON_BUTTON, Panel, Toggle } from "./controls";
 
 function withKey(keys: string[], key: string, present: boolean) {
   const rest = keys.filter((entry) => entry !== key);
@@ -35,13 +35,11 @@ function MoveButtons({
   last: boolean;
   onMove: (offset: -1 | 1) => void;
 }) {
-  const className =
-    "flex h-11 w-11 items-center justify-center rounded-lg border border-neutral-200 bg-white text-neutral-700 disabled:opacity-30";
   return (
     <div className="flex shrink-0 gap-1">
       <button
         type="button"
-        className={className}
+        className={ICON_BUTTON}
         disabled={first}
         aria-label={`Move ${name} up`}
         onClick={() => onMove(-1)}
@@ -50,7 +48,7 @@ function MoveButtons({
       </button>
       <button
         type="button"
-        className={className}
+        className={ICON_BUTTON}
         disabled={last}
         aria-label={`Move ${name} down`}
         onClick={() => onMove(1)}

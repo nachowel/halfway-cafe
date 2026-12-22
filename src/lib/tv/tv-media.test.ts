@@ -93,6 +93,10 @@ test("delivery keeps the animation, or only the first frame when stopped", () =>
     );
   assert.match(url.src, pattern("c_limit,w_640/q_auto/f_webp,fl_awebp"));
   assert.match(url.still, pattern("pg_1/c_limit,w_640/q_auto/f_webp"));
+  assert.match(
+    getTvMediaUrl(media(), KEYS, 1280).src,
+    pattern("c_limit,w_1280/q_auto/f_webp,fl_awebp"),
+  );
   assert.ok(!JSON.stringify(url).includes(KEYS.apiSecret));
 });
 

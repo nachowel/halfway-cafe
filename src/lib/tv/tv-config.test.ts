@@ -70,8 +70,18 @@ test("valid settings are kept and unsafe values are corrected", () => {
   );
 });
 
-test("the recommended design keeps the products and images of that TV", () => {
+test("TV 1 can never leave the menu", () => {
+  const input = { displayMode: "slideshow", menuSeconds: 5 };
+  assert.equal(normalizeTvConfig(input, "1").displayMode, "menu");
+  assert.equal(normalizeTvConfig(input, "2").displayMode, "slideshow");
+  assert.equal(normalizeTvConfig(input, "2").menuSeconds, 10);
+  assert.equal(defaultTvConfig("3").displayMode, "menu");
+});
+
+test("the recommended design keeps the products, images and display mode of that TV", () => {
   const content = {
+    displayMode: "both" as const,
+    menuSeconds: 90,
     categorySlugs: ["drinks"],
     itemOrder: ["tea"],
     hiddenItemIds: ["cola"],

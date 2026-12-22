@@ -2,13 +2,19 @@
 
 import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
 
-import TvStage from "@/components/tv/TvStage";
+import TvPlayer from "@/components/tv/TvPlayer";
 import styles from "./TvPreview.module.css";
 
-type PreviewProps = ComponentProps<typeof TvStage> & { fontClassName: string };
+type PlayerProps = ComponentProps<typeof TvPlayer> & { fontClassName: string };
 
-/** The real TV stage, scaled to its container. */
-export default function TvPreview({ fontClassName, ...stage }: PreviewProps) {
+/** Scales a real TV stage to its container. */
+export default function TvPreview({
+  fontClassName,
+  children,
+}: {
+  fontClassName: string;
+  children: ReactNode;
+}) {
   return (
     <div
       className={`${styles.frame} ${fontClassName}`}
@@ -16,9 +22,18 @@ export default function TvPreview({ fontClassName, ...stage }: PreviewProps) {
       aria-label="TV preview"
     >
       <div className={styles.scale}>
-        <TvStage {...stage} />
+        {children}
       </div>
     </div>
+  );
+}
+
+/** Plays exactly what the TV would, with the real times. */
+function TvLivePreview({ fontClassName, ...player }: PlayerProps) {
+  return (
+    <TvPreview fontClassName={fontClassName}>
+      <TvPlayer {...player} />
+    </TvPreview>
   );
 }
 
@@ -49,10 +64,18 @@ function PreviewDialog({
   );
 }
 
-export function TvPreviewDialog({ onClose, ...props }: PreviewProps & { onClose: () => void }) {
+export function TvPreviewDialog({
+  fontClassName,
+  onClose,
+  children,
+}: {
+  fontClassName: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
   return (
     <PreviewDialog label="Full screen TV preview" className={styles.enlarged} onClose={onClose}>
-      <TvPreview {...props} />
+      <TvPreview fontClassName={fontClassName}>{children}</TvPreview>
     </PreviewDialog>
   );
 }
@@ -62,7 +85,7 @@ export function TvWallDialog({
   screens,
   onClose,
 }: {
-  screens: { id: string; inches: number; preview: PreviewProps }[];
+  screens: { id: string; inches: number; preview: PlayerProps }[];
   onClose: () => void;
 }) {
   return (
@@ -73,7 +96,7 @@ export function TvWallDialog({
     >
       {screens.map(({ id, inches, preview }) => (
         <figure key={id}>
-          <TvPreview {...preview} />
+          <TvLivePreview {...preview} />
           <figcaption>
             TV {id} · {inches} inch
           </figcaption>

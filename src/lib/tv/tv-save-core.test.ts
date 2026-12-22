@@ -3,10 +3,17 @@ import assert from "node:assert/strict";
 
 import type { AuthClaimSubject } from "../admin-auth-core.ts";
 import { parseTvConfig } from "./tv-config.ts";
-import { saveTvConfigsCore, type TvSettingRow } from "./tv-save-core.ts";
+import { createTvPromotion, parseTvPromotions } from "./tv-promotions.ts";
+import { saveTvSettingsCore, type TvSettingRow } from "./tv-save-core.ts";
 
 const ADMIN: AuthClaimSubject = { app_metadata: { role: "halfway_admin" } };
-const INPUT = { "1": { template: "black" }, "2": { accent: "huge" }, "3": {} };
+const PROMOTION = { ...createTvPromotion("p1"), title: "Soup" };
+const CONFIGS = {
+  "1": { template: "black", displayMode: "slideshow" },
+  "2": { accent: "huge", displayMode: "both" },
+  "3": { displayMode: "slideshow" },
+};
+const INPUT = { configs: CONFIGS, promotions: [PROMOTION] };
 
 async function save(
   input: unknown,
@@ -14,7 +21,7 @@ async function save(
   outcome: (rows: TvSettingRow[]) => number = (rows) => rows.length,
 ) {
   const writes: TvSettingRow[][] = [];
-  const result = await saveTvConfigsCore({
+  const result = await saveTvSettingsCore({
     input,
     getUser: async () => user,
     write: async (rows) => {
@@ -44,17 +51,32 @@ test("an admin saves corrected settings for all TVs in one write", async () => {
   assert.ok(result.ok);
   assert.equal(result.configs["1"].template, "black");
   assert.equal(result.configs["2"].accent, "green");
+  // Whatever is sent, TV 1 keeps the menu.
+  assert.deepEqual(
+    Object.values(result.configs).map(({ displayMode }) => displayMode),
+    ["menu", "both", "slideshow"],
+  );
   assert.equal(writes.length, 1);
   assert.deepEqual(
     writes[0].map((row) => row.key),
-    ["tv_config:1", "tv_config:2", "tv_config:3"],
+    ["tv_config:1", "tv_config:2", "tv_config:3", "tv_promotions"],
   );
   assert.equal(writes[0][0].updated_at, "2026-01-02T03:04:05.000Z");
   assert.deepEqual(parseTvConfig(writes[0][1].value, "2"), result.configs["2"]);
+  assert.deepEqual(parseTvPromotions(writes[0][3].value), [PROMOTION]);
 });
 
 test("invalid or incomplete input is refused instead of resetting a TV", async () => {
-  for (const input of [null, "black", [], undefined, {}, { "1": {}, "2": {} }, { ...INPUT, "3": [] }]) {
+  for (const input of [
+    null,
+    "black",
+    [],
+    undefined,
+    {},
+    { configs: CONFIGS },
+    { ...INPUT, configs: { "1": {}, "2": {} } },
+    { ...INPUT, configs: { ...CONFIGS, "3": [] } },
+  ]) {
     const { result, writes } = await save(input);
     assert.equal(result.ok, false);
     assert.equal(writes.length, 0);
@@ -62,7 +84,7 @@ test("invalid or incomplete input is refused instead of resetting a TV", async (
 });
 
 test("a filtered, partial or failed write is reported as not saved", async () => {
-  for (const stored of [0, 2]) {
+  for (const stored of [0, 3]) {
     assert.equal((await save(INPUT, ADMIN, () => stored)).result.ok, false);
   }
   const failed = await save(INPUT, ADMIN, () => {

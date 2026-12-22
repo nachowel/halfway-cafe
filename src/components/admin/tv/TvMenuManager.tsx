@@ -3,7 +3,10 @@
 import { LayoutPanelLeft, Maximize2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
-import { saveTvConfigs } from "@/app/admin/tv-menu/actions";
+import { saveTvSettings } from "@/app/admin/tv-menu/actions";
+import TvPlayer from "@/components/tv/TvPlayer";
+import TvPromotionStage from "@/components/tv/TvPromotionStage";
+import TvStage from "@/components/tv/TvStage";
 import type { QrMenuCategory } from "@/lib/qr-menu-data";
 import { buildTvBoard, getBoardItemIds } from "@/lib/tv/tv-board";
 import {
@@ -16,12 +19,14 @@ import {
   type TvScreenId,
 } from "@/lib/tv/tv-config";
 import { assignTvMedia, type TvMedia, type TvMediaUrl, type TvPhotos } from "@/lib/tv/tv-media";
+import { buildPromotionView, getScreenPromotions, type TvPromotion } from "@/lib/tv/tv-promotions";
 import TvContentPanel from "./TvContentPanel";
 import TvDesignPanel from "./TvDesignPanel";
 import TvMediaPanel from "./TvMediaPanel";
+import TvPromotionsPanel from "./TvPromotionsPanel";
 import TvPreview, { TvPreviewDialog, TvWallDialog } from "./TvPreview";
 
-const TABS = ["Content", "Media", "Design"] as const;
+const TABS = ["Content", "Media", "Design", "Promotions"] as const;
 const PREVIEWS = [
   { kind: "wall", label: "See all three TVs together", Icon: LayoutPanelLeft },
   { kind: "tv", label: "Enlarge the preview", Icon: Maximize2 },
@@ -57,17 +62,25 @@ export default function TvMenuManager({
   categories,
   fontClassName,
   initialConfigs,
+  initialPromotions,
   logoSrc,
   photos: initialPhotos,
+  promotionPhotos: initialPromotionPhotos,
 }: {
   categories: QrMenuCategory[];
   fontClassName: string;
   initialConfigs: TvConfigs;
+  initialPromotions: TvPromotion[];
   logoSrc: string;
   photos: TvPhotos;
+  promotionPhotos: TvPhotos;
 }) {
   const [saved, setSaved] = useState(initialConfigs);
   const [drafts, setDrafts] = useState(initialConfigs);
+  const [savedPromotions, setSavedPromotions] = useState(initialPromotions);
+  const [promotions, setPromotions] = useState(initialPromotions);
+  const [promotionPhotos, setPromotionPhotos] = useState(initialPromotionPhotos);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [photos, setPhotos] = useState(initialPhotos);
   const [screen, setScreen] = useState<TvScreenId>("1");
   const [tab, setTab] = useState<(typeof TABS)[number]>("Content");
@@ -85,7 +98,8 @@ export default function TvMenuManager({
   );
   const board = boards.find((entry) => entry.id === screen)?.board ?? null;
   const config = drafts[screen];
-  const dirty = JSON.stringify(drafts) !== JSON.stringify(saved);
+  const dirty =
+    JSON.stringify([drafts, promotions]) !== JSON.stringify([saved, savedPromotions]);
 
   const shownIds = new Set(boards.flatMap((entry) => getBoardItemIds(entry.board)));
   const products = categories.flatMap((category) => category.products);
@@ -98,8 +112,34 @@ export default function TvMenuManager({
 
   useLeaveWarning(dirty);
 
-  function update(changes: Partial<TvConfig>) {
-    setDrafts((current) => ({ ...current, [screen]: { ...current[screen], ...changes } }));
+  const slides = useMemo(
+    () =>
+      Object.fromEntries(
+        TV_SCREEN_IDS.map((id) => [
+          id,
+          getScreenPromotions(id, promotions, categories, promotionPhotos, drafts[id].animate),
+        ]),
+      ),
+    [promotions, categories, promotionPhotos, drafts],
+  );
+  const editing = tab === "Promotions" && promotions.find(({ id }) => id === editingId);
+  const editedView = editing
+    ? buildPromotionView(
+        editing.itemId || editing.title ? editing : { ...editing, title: "Your title" },
+        products,
+        promotionPhotos,
+      )
+    : null;
+
+  function updateScreen(id: TvScreenId, changes: Partial<TvConfig>) {
+    setDrafts((current) => ({ ...current, [id]: { ...current[id], ...changes } }));
+    setMessage(null);
+  }
+
+  const update = (changes: Partial<TvConfig>) => updateScreen(screen, changes);
+
+  function changePromotions(change: (current: TvPromotion[]) => TvPromotion[]) {
+    setPromotions(change);
     setMessage(null);
   }
 
@@ -128,9 +168,12 @@ export default function TvMenuManager({
     setSaving(true);
     setMessage(null);
     try {
-      const result = await saveTvConfigs(drafts);
+      const result = await saveTvSettings({ configs: drafts, promotions });
       if (result.ok) {
         setSaved(result.configs);
+        setSavedPromotions(result.promotions);
+        // Shows the text as it was stored, unless it was edited again meanwhile.
+        setPromotions((current) => (current === promotions ? result.promotions : current));
         setMessage({ error: false, text: "Saved. The TVs update within 20 seconds." });
       } else {
         setMessage({ error: true, text: result.error });
@@ -145,7 +188,7 @@ export default function TvMenuManager({
     }
   }
 
-  const stage = { board, config, fontClassName, logoSrc };
+  const stage = { board, config, logoSrc };
   const status =
     problem ?? message?.text ?? (dirty ? "Unsaved changes. The TVs have not changed." : "");
 
@@ -166,7 +209,10 @@ export default function TvMenuManager({
                 key={entry.id}
                 type="button"
                 aria-pressed={entry.id === screen}
-                onClick={() => setScreen(entry.id)}
+                onClick={() => {
+                  setScreen(entry.id);
+                  setEditingId(null);
+                }}
                 className={`min-h-11 flex-1 rounded-lg border text-sm font-semibold ${
                   entry.id === screen
                     ? "border-neutral-900 bg-neutral-900 text-white"
@@ -193,7 +239,13 @@ export default function TvMenuManager({
             ))}
           </div>
           <div className="mx-auto max-w-3xl overflow-hidden rounded-lg shadow-md xl:max-w-none">
-            <TvPreview key={screen} {...stage} />
+            <TvPreview key={editedView ? "promotion" : screen} fontClassName={fontClassName}>
+              {editedView ? (
+                <TvPromotionStage promotion={editedView} logoSrc={logoSrc} />
+              ) : (
+                <TvStage {...stage} />
+              )}
+            </TvPreview>
           </div>
         </div>
 
@@ -218,7 +270,7 @@ export default function TvMenuManager({
                 type="button"
                 aria-pressed={tab === name}
                 onClick={() => setTab(name)}
-                className={`min-h-11 flex-1 rounded-lg text-sm font-semibold ${
+                className={`min-h-11 flex-auto rounded-lg text-sm font-semibold ${
                   tab === name ? "bg-neutral-900 text-white" : "text-neutral-700"
                 }`}
               >
@@ -246,6 +298,31 @@ export default function TvMenuManager({
               onUploaded={addImage}
               update={update}
             />
+          ) : tab === "Promotions" ? (
+            <TvPromotionsPanel
+              categories={categories}
+              configs={drafts}
+              editingId={editingId}
+              itemCounts={
+                Object.fromEntries(
+                  boards.map((entry) => [entry.id, getBoardItemIds(entry.board).length]),
+                ) as Record<TvScreenId, number>
+              }
+              onChange={changePromotions}
+              onEdit={(id) => {
+                setEditingId(id);
+                window.scrollTo({ top: 0 });
+              }}
+              onUploaded={(image, url) =>
+                setPromotionPhotos((current) => ({
+                  ...current,
+                  media: { ...current.media, [image.publicId]: url },
+                }))
+              }
+              photos={promotionPhotos}
+              promotions={promotions}
+              updateScreen={updateScreen}
+            />
           ) : (
             <TvDesignPanel
               config={config}
@@ -270,6 +347,7 @@ export default function TvMenuManager({
           disabled={!dirty || saving}
           onClick={() => {
             setDrafts(saved);
+            setPromotions(savedPromotions);
             setMessage(null);
           }}
           className="min-h-11 rounded-lg border border-neutral-300 px-4 text-sm font-semibold text-neutral-800 disabled:opacity-40"
@@ -286,13 +364,27 @@ export default function TvMenuManager({
         </button>
       </div>
 
-      {dialog === "tv" ? <TvPreviewDialog {...stage} onClose={() => setDialog(null)} /> : null}
+      {dialog === "tv" ? (
+        <TvPreviewDialog fontClassName={fontClassName} onClose={() => setDialog(null)}>
+          {editedView ? (
+            <TvPromotionStage promotion={editedView} logoSrc={logoSrc} />
+          ) : (
+            <TvPlayer {...stage} promotions={slides[screen]} />
+          )}
+        </TvPreviewDialog>
+      ) : null}
       {dialog === "wall" ? (
         <TvWallDialog
           screens={boards.map((entry) => ({
             id: entry.id,
             inches: TV_SCREENS[entry.id].inches,
-            preview: { ...stage, board: entry.board, config: drafts[entry.id] },
+            preview: {
+              ...stage,
+              board: entry.board,
+              config: drafts[entry.id],
+              fontClassName,
+              promotions: slides[entry.id],
+            },
           }))}
           onClose={() => setDialog(null)}
         />

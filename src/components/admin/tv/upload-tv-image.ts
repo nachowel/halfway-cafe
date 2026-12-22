@@ -2,18 +2,23 @@ import { confirmTvUpload, requestTvUpload } from "@/app/admin/tv-menu/actions";
 import {
   TV_MEDIA_MAX_BYTES,
   inspectTvImage,
-  type TvMedia,
+  type TvImage,
   type TvMediaUrl,
 } from "@/lib/tv/tv-media";
 
 /** Message is safe to show to the admin. */
-export class TvUploadError extends Error {}
+class TvUploadError extends Error {}
+
+export function uploadErrorText(reason: unknown) {
+  return reason instanceof TvUploadError
+    ? reason.message
+    : "The image could not be uploaded. Check your connection and that you are still signed in.";
+}
 
 /** Sends one file from the browser to Cloudinary. Nothing is published by this. */
 export async function uploadTvImage(
   file: File,
-  target: string,
-): Promise<{ media: TvMedia; url: TvMediaUrl }> {
+): Promise<{ image: TvImage; url: TvMediaUrl; large: TvMediaUrl }> {
   if (file.size > TV_MEDIA_MAX_BYTES) {
     throw new TvUploadError("This file is over 10 MB. Please choose a smaller one.");
   }
@@ -40,5 +45,9 @@ export async function uploadTvImage(
   const { public_id: publicId, version, signature } = stored;
   const checked = await confirmTvUpload({ publicId, version, signature, format: image.format });
   if (!checked.ok) throw new TvUploadError(checked.error);
-  return { media: { publicId, version, ...image, label: file.name, target }, url: checked.url };
+  return {
+    image: { publicId, version, ...image, label: file.name },
+    url: checked.url,
+    large: checked.large,
+  };
 }

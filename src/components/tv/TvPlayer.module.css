@@ -1,0 +1,21 @@
+.player {
+  position: relative;
+}
+
+/* The board stops drawing its images once a promotion fully covers it, and is
+   back before the promotion starts to fade. */
+.menu[data-covered="true"] {
+  visibility: hidden;
+  transition: visibility 0s 900ms;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 900ms ease-in-out;
+}
+
+.layer[data-phase="in"] {
+  opacity: 1;
+}

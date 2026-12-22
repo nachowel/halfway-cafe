@@ -31,7 +31,12 @@ export default async function TvPage({ params }: { params: { screen: string } })
       <script
         dangerouslySetInnerHTML={{ __html: 'window["ga-disable-G-3PK8FCF09E"]=true;' }}
       />
-      <TvClient initialState={initialState} logoSrc={logo.src} screen={screen} />
+      <TvClient
+        initialState={initialState}
+        logoSrc={logo.src}
+        screen={screen}
+        serverTime={Date.now()}
+      />
     </div>
   );
 }

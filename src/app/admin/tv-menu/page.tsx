@@ -31,7 +31,9 @@ export default async function TvMenuAdminPage() {
       categories={state.categories}
       fontClassName={tvFontClassName}
       initialConfigs={state.configs}
+      initialPromotions={state.promotions}
       photos={state.photos}
+      promotionPhotos={state.promotionPhotos}
       logoSrc={resolveRequiredPublicImage("Hero/icon-logo.png", "logo").src}
     />
   );

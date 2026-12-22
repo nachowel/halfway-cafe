@@ -25,12 +25,17 @@ export type TvUploadTicketResult =
   | { ok: true; ticket: TvUploadTicket }
   | { ok: false; error: string };
 
-export type TvUploadCheckResult = { ok: true; url: TvMediaUrl } | { ok: false; error: string };
+export type TvUploadCheckResult =
+  /** `large` is for a full-screen promotion. */
+  | { ok: true; url: TvMediaUrl; large: TvMediaUrl }
+  | { ok: false; error: string };
 
 type StoredImage = Pick<TvMedia, "publicId" | "version" | "format">;
 
 /** The largest photo area is 295 design pixels wide, so 590 on a 4K TV. */
-const MAX_WIDTH = 640;
+const BOARD_WIDTH = 640;
+/** A promotion photo fills about half the screen, or all of it. */
+export const TV_PROMOTION_IMAGE_WIDTH = 1280;
 
 function signParameters(parameters: Record<string, string>, apiSecret: string) {
   const serialized = Object.keys(parameters)
@@ -43,13 +48,14 @@ function signParameters(parameters: Record<string, string>, apiSecret: string) {
 export function getTvMediaUrl(
   { publicId, version, format }: StoredImage,
   { cloudName, apiSecret }: Pick<CloudinaryKeys, "cloudName" | "apiSecret">,
+  maxWidth = BOARD_WIDTH,
 ): TvMediaUrl {
   const deliver = (transformation: string) => {
     const path = `${transformation}/v${version}/${publicId}.${format}`;
     const signature = signCloudinaryDeliveryPath(path, apiSecret);
     return `https://res.cloudinary.com/${cloudName}/image/upload/s--${signature}--/${path}`;
   };
-  const size = `c_limit,w_${MAX_WIDTH}/q_auto`;
+  const size = `c_limit,w_${maxWidth}/q_auto`;
   return {
     src: deliver(`${size}/f_webp,fl_awebp`),
     still: deliver(`pg_1/${size}/f_webp`),
@@ -126,5 +132,10 @@ export async function checkTvUpload({
   ) {
     return { ok: false, error: "The upload could not be verified. Please try again." };
   }
-  return { ok: true, url: getTvMediaUrl({ publicId, version: version as number, format }, keys) };
+  const image = { publicId, version: version as number, format };
+  return {
+    ok: true,
+    url: getTvMediaUrl(image, keys),
+    large: getTvMediaUrl(image, keys, TV_PROMOTION_IMAGE_WIDTH),
+  };
 }

@@ -43,22 +43,29 @@ export default function TvPhotoSlot({
   seconds = 10,
   order = 0,
   className,
+  onReady,
 }: {
   photos: string[];
   seconds?: number;
   /** Staggers the frames so they do not all change at once. */
   order?: number;
   className: string;
+  /** True when an image is fully visible, false when none can load. */
+  onReady?: (ready: boolean) => void;
 }) {
   const frameRef = useRef<HTMLDivElement>(null);
+  const readyRef = useRef(onReady);
+  readyRef.current = onReady;
   // A menu refresh sends the same photos in a new array; keep playing.
   const list = photos.join("\n");
 
   useEffect(() => {
     const frame = frameRef.current;
     if (!frame) return;
+    const report = (ready: boolean) => readyRef.current?.(ready);
     const sources = list ? list.split("\n") : [];
     if (sources.length === 0) {
+      report(true);
       frame.replaceChildren();
       frame.dataset.empty = "true";
       return;
@@ -76,7 +83,7 @@ export default function TvPhotoSlot({
         try {
           const image = await loadImage(src);
           if (stopped) return;
-          void reveal(frame!, image);
+          void reveal(frame!, image).then(() => report(true));
           shown = true;
         } catch {
           retryAt.set(src, Date.now() + RETRY_MS);
@@ -86,6 +93,7 @@ export default function TvPhotoSlot({
 
       const missed = shown ? 0 : failures + 1;
       const everyImageFailed = missed >= sources.length;
+      if (everyImageFailed) report(false);
       const stagger = position === 0 ? order * 1500 : 0;
       timer = setTimeout(
         () => void play(position + 1, everyImageFailed ? 0 : missed),

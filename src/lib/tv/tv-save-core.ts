@@ -1,7 +1,17 @@
 import { hasHalfwayAdminClaim, type AuthClaimSubject } from "../admin-auth-core.ts";
+import {
+  TV_PROMOTIONS_KEY,
+  normalizeTvPromotions,
+  type TvPromotion,
+} from "./tv-promotions.ts";
 import { TV_SCREEN_IDS, normalizeTvConfig, tvConfigKey, type TvConfigs } from "./tv-config.ts";
 
-export type TvSaveResult = { ok: true; configs: TvConfigs } | { ok: false; error: string };
+export interface TvSettings {
+  configs: TvConfigs;
+  promotions: TvPromotion[];
+}
+
+export type TvSaveResult = ({ ok: true } & TvSettings) | { ok: false; error: string };
 
 export interface TvSettingRow {
   key: string;
@@ -15,10 +25,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /**
  * Checks the admin claim before writing. RLS enforces the same rule in the
- * database. All TVs are written together, so moving a category between two
+ * database. Everything is written together, so moving a category between two
  * TVs cannot be half saved. `write` returns the number of rows really stored.
  */
-export async function saveTvConfigsCore({
+export async function saveTvSettingsCore({
   input,
   getUser,
   write,
@@ -35,22 +45,30 @@ export async function saveTvConfigsCore({
     if (!hasHalfwayAdminClaim(user)) {
       return { ok: false, error: "You do not have permission to change TV settings." };
     }
-    if (!isRecord(input) || !TV_SCREEN_IDS.every((screen) => isRecord(input[screen]))) {
+    const screens = isRecord(input) ? input.configs : null;
+    if (
+      !isRecord(input) ||
+      !isRecord(screens) ||
+      !TV_SCREEN_IDS.every((screen) => isRecord(screens[screen])) ||
+      !Array.isArray(input.promotions)
+    ) {
       return { ok: false, error: "The TV settings are not valid." };
     }
 
     const configs = Object.fromEntries(
-      TV_SCREEN_IDS.map((screen) => [screen, normalizeTvConfig(input[screen], screen)]),
+      TV_SCREEN_IDS.map((screen) => [screen, normalizeTvConfig(screens[screen], screen)]),
     ) as TvConfigs;
-    const updatedAt = now().toISOString();
-    const stored = await write(
-      TV_SCREEN_IDS.map((screen) => ({
+    const promotions = normalizeTvPromotions(input.promotions);
+    const updated_at = now().toISOString();
+    const rows = [
+      ...TV_SCREEN_IDS.map((screen) => ({
         key: tvConfigKey(screen),
         value: JSON.stringify(configs[screen]),
-        updated_at: updatedAt,
+        updated_at,
       })),
-    );
-    if (stored === TV_SCREEN_IDS.length) return { ok: true, configs };
+      { key: TV_PROMOTIONS_KEY, value: JSON.stringify(promotions), updated_at },
+    ];
+    if ((await write(rows)) === rows.length) return { ok: true, configs, promotions };
   } catch {
     // Reported below without exposing database details.
   }

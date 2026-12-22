@@ -1,6 +1,13 @@
 "use client";
 
+import { ImagePlus } from "lucide-react";
 import type { ReactNode } from "react";
+
+export const BUTTON =
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-neutral-300 px-3 text-sm font-semibold text-neutral-800";
+export const ICON_BUTTON =
+  "flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-white text-neutral-700 disabled:opacity-30";
+const IMAGE_TYPES = "image/gif,image/webp,image/jpeg,image/png";
 
 export function Panel({
   title,
@@ -22,11 +29,14 @@ export function Panel({
 
 export function Toggle({
   label,
+  name,
   hint,
   checked,
   onChange,
 }: {
   label: string;
+  /** Spoken name, where several switches have the same label. */
+  name?: string;
   hint?: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
@@ -40,6 +50,7 @@ export function Toggle({
       <input
         type="checkbox"
         role="switch"
+        aria-label={name}
         className="peer sr-only"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
@@ -89,5 +100,73 @@ export function Choice<T extends string | number>({
         ))}
       </div>
     </fieldset>
+  );
+}
+
+export function Seconds({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: number[];
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  const known = options.includes(value) ? options : [...options, value].sort((a, b) => a - b);
+  return (
+    <label className="flex items-center justify-between gap-4 text-sm font-medium text-neutral-900">
+      {label}
+      <select
+        value={value}
+        onChange={(event) => onChange(Number(event.target.value))}
+        className="min-h-11 shrink-0 rounded-lg border border-neutral-300 bg-white px-2 text-base sm:text-sm"
+      >
+        {known.map((seconds) => (
+          <option key={seconds} value={seconds}>
+            {seconds < 120 ? `${seconds} seconds` : `${seconds / 60} minutes`}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+export function FileButton({
+  label,
+  name,
+  disabled,
+  primary = false,
+  onFile,
+}: {
+  label: string;
+  name: string;
+  disabled: boolean;
+  primary?: boolean;
+  onFile: (file: File) => void;
+}) {
+  return (
+    <label
+      className={`${BUTTON} focus-within:ring-2 focus-within:ring-neutral-900 focus-within:ring-offset-2 ${
+        disabled ? "opacity-40" : "cursor-pointer"
+      } ${primary ? "w-full border-transparent bg-neutral-900 text-white" : ""}`}
+    >
+      {primary ? <ImagePlus size={18} aria-hidden="true" /> : null}
+      {label}
+      <input
+        type="file"
+        className="sr-only"
+        accept={IMAGE_TYPES}
+        aria-label={name}
+        disabled={disabled}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          // Lets the same file be chosen again after an error.
+          event.target.value = "";
+          if (file) onFile(file);
+        }}
+      />
+    </label>
   );
 }

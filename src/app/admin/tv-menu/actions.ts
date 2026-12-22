@@ -12,7 +12,7 @@ import {
   type TvUploadTicketResult,
 } from "@/lib/tv/tv-media-core";
 import { getCloudinaryKeys } from "@/lib/tv/tv-photos.server";
-import { saveTvConfigsCore, type TvSaveResult } from "@/lib/tv/tv-save-core";
+import { saveTvSettingsCore, type TvSaveResult } from "@/lib/tv/tv-save-core";
 
 async function getUser() {
   const supabase = await createServerComponentClient();
@@ -30,10 +30,10 @@ export async function confirmTvUpload(input: unknown): Promise<TvUploadCheckResu
   return checkTvUpload({ input, getUser, keys: getCloudinaryKeys() });
 }
 
-export async function saveTvConfigs(input: unknown): Promise<TvSaveResult> {
+export async function saveTvSettings(input: unknown): Promise<TvSaveResult> {
   const supabase = await createServerComponentClient();
 
-  const result = await saveTvConfigsCore({
+  const result = await saveTvSettingsCore({
     input,
     getUser,
     write: async (rows) => {

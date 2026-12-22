@@ -56,6 +56,14 @@ export type TvAccent = (typeof TV_ACCENTS)[number];
 export type TvNameColor = (typeof TV_NAME_COLORS)[number];
 export type TvPriceColor = (typeof TV_PRICE_COLORS)[number];
 
+/** "both" alternates between the menu and one promotion at a time. */
+export const TV_DISPLAY_MODES = ["menu", "slideshow", "both"] as const;
+export type TvDisplayMode = (typeof TV_DISPLAY_MODES)[number];
+
+export const TV_MENU_SECONDS = { min: 10, max: 900, default: 60 } as const;
+/** How long one promotion stays. */
+export const TV_SLIDE_SECONDS = { min: 5, max: 300, default: 30 } as const;
+
 /** Percentages of the recommended design. */
 export const TV_PERCENT = { min: 80, max: 130, default: 100 } as const;
 
@@ -72,6 +80,10 @@ export interface TvTextSizes {
  */
 export interface TvConfig {
   schemaVersion: 1;
+  /** Always "menu" on TV 1, so the menu can never leave all three TVs. */
+  displayMode: TvDisplayMode;
+  /** How long the menu stays between promotions. */
+  menuSeconds: number;
   /** Categories on the board, in board order. Others are not shown. */
   categorySlugs: string[];
   /** Products listed here come first; the rest follow in website order. */
@@ -113,6 +125,8 @@ export function defaultTvConfig(screen: TvScreenId): TvConfig {
   const { categorySlugs, showPhotoCards, showDescriptions } = TV_SCREENS[screen];
   return {
     schemaVersion: 1,
+    displayMode: "menu",
+    menuSeconds: TV_MENU_SECONDS.default,
     categorySlugs: [...categorySlugs],
     itemOrder: [],
     hiddenItemIds: [],
@@ -176,6 +190,9 @@ export function normalizeTvConfig(value: unknown, screen: TvScreenId): TvConfig 
 
   return {
     schemaVersion: 1,
+    displayMode:
+      screen === "1" ? "menu" : pick(TV_DISPLAY_MODES, input.displayMode, defaults.displayMode),
+    menuSeconds: numberOr(input.menuSeconds, TV_MENU_SECONDS),
     categorySlugs: Array.isArray(input.categorySlugs)
       ? keyList(input.categorySlugs)
       : defaults.categorySlugs,
@@ -214,10 +231,18 @@ export function parseTvConfig(value: string | null | undefined, screen: TvScreen
   }
 }
 
-/** The recommended design, keeping this TV's products and uploaded images. */
+/** The recommended design, keeping this TV's products, uploaded images and display mode. */
 export function resetTvDesign(config: TvConfig, screen: TvScreenId): TvConfig {
-  const { categorySlugs, itemOrder, hiddenItemIds, media } = config;
-  return { ...defaultTvConfig(screen), categorySlugs, itemOrder, hiddenItemIds, media };
+  const { displayMode, menuSeconds, categorySlugs, itemOrder, hiddenItemIds, media } = config;
+  return {
+    ...defaultTvConfig(screen),
+    displayMode,
+    menuSeconds,
+    categorySlugs,
+    itemOrder,
+    hiddenItemIds,
+    media,
+  };
 }
 
 /** Listed entries first, in list order; the rest keep their original order. */

@@ -276,7 +276,7 @@ function sum(values: number[]) {
 }
 
 /** Wraps whole words, as the browser does. */
-function lineCount(text: string, characterWidth: number, width: number) {
+export function lineCount(text: string, characterWidth: number, width: number) {
   let lines = 1;
   let used = 0;
   for (const word of text.split(/\s+/)) {

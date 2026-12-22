@@ -1,6 +1,7 @@
 import type { QrMenuCategory } from "../qr-menu-data.ts";
 import type { TvConfig } from "./tv-config.ts";
 import type { TvPhotos } from "./tv-media.ts";
+import type { TvPromotionView } from "./tv-promotions.ts";
 
 export const TV_POLL_MS = 20_000;
 export const TV_RETRY_MS = 10_000;
@@ -14,6 +15,8 @@ export interface TvState {
   config: TvConfig;
   categories: QrMenuCategory[];
   photos: TvPhotos;
+  /** Empty while this TV shows the menu only. */
+  promotions: TvPromotionView[];
 }
 
 export interface TvSyncSnapshot {
@@ -32,6 +35,7 @@ export function isTvState(value: unknown): value is TvState {
     typeof input.config === "object" &&
     input.config !== null &&
     Array.isArray(input.categories) &&
+    Array.isArray(input.promotions) &&
     typeof input.photos?.products === "object" &&
     typeof input.photos.media === "object"
   );

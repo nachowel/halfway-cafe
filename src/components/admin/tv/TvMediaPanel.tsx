@@ -1,6 +1,5 @@
 "use client";
 
-import { ImagePlus } from "lucide-react";
 import { useState } from "react";
 
 import type { QrMenuCategory } from "@/lib/qr-menu-data";
@@ -13,50 +12,8 @@ import {
   type TvMedia,
   type TvMediaUrl,
 } from "@/lib/tv/tv-media";
-import { Panel, Toggle } from "./controls";
-import { TvUploadError, uploadTvImage } from "./upload-tv-image";
-
-const ACCEPT = "image/gif,image/webp,image/jpeg,image/png";
-const BUTTON =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-neutral-300 px-3 text-sm font-semibold text-neutral-800";
-
-function FileButton({
-  label,
-  name,
-  disabled,
-  primary = false,
-  onFile,
-}: {
-  label: string;
-  name: string;
-  disabled: boolean;
-  primary?: boolean;
-  onFile: (file: File) => void;
-}) {
-  return (
-    <label
-      className={`${BUTTON} focus-within:ring-2 focus-within:ring-neutral-900 focus-within:ring-offset-2 ${
-        disabled ? "opacity-40" : "cursor-pointer"
-      } ${primary ? "w-full border-transparent bg-neutral-900 text-white" : ""}`}
-    >
-      {primary ? <ImagePlus size={18} aria-hidden="true" /> : null}
-      {label}
-      <input
-        type="file"
-        className="sr-only"
-        accept={ACCEPT}
-        aria-label={name}
-        disabled={disabled}
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          // Lets the same file be chosen again after an error.
-          event.target.value = "";
-          if (file) onFile(file);
-        }}
-      />
-    </label>
-  );
-}
+import { BUTTON, FileButton, Panel, Toggle } from "./controls";
+import { uploadErrorText, uploadTvImage } from "./upload-tv-image";
 
 function TargetSelect({
   areas,
@@ -124,14 +81,10 @@ export default function TvMediaPanel({
     setUploading(file.name);
     setError(null);
     try {
-      const { media, url } = await uploadTvImage(file, uploadTarget);
-      onUploaded(media, url, replacedId);
+      const { image, url } = await uploadTvImage(file);
+      onUploaded({ ...image, target: uploadTarget }, url, replacedId);
     } catch (reason) {
-      setError(
-        reason instanceof TvUploadError
-          ? reason.message
-          : "The image could not be uploaded. Check your connection and that you are still signed in.",
-      );
+      setError(uploadErrorText(reason));
     } finally {
       setUploading(null);
     }

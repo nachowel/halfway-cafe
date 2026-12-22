@@ -20,6 +20,7 @@ function state(name = "Drinks", version = "v1"): TvState {
     config: defaultTvConfig("3"),
     categories: [{ id: "1", name, slug: "drinks", sortOrder: 0, products: [] }],
     photos: { products: {}, media: {} },
+    promotions: [],
   };
 }
 

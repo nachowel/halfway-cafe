@@ -9,39 +9,64 @@ import {
   type TvConfigs,
   type TvScreenId,
 } from "./tv-config";
+import { TV_PROMOTION_IMAGE_WIDTH } from "./tv-media-core";
 import { getTvMediaUrls, getTvPhotos } from "./tv-photos.server";
+import {
+  TV_PROMOTIONS_KEY,
+  getScreenPromotions,
+  parseTvPromotions,
+  type TvPromotion,
+} from "./tv-promotions";
 import type { TvState } from "./tv-sync";
 
-async function loadTvConfigs(): Promise<TvConfigs> {
+async function loadTvSettings(): Promise<{ configs: TvConfigs; promotions: TvPromotion[] }> {
   const supabase = createLivePublicServerClient();
   if (!supabase) throw new Error("Supabase public environment is not configured.");
 
   const { data, error } = await supabase
     .from("site_settings")
     .select("key, value")
-    .in("key", TV_SCREEN_IDS.map(tvConfigKey));
+    .in("key", [...TV_SCREEN_IDS.map(tvConfigKey), TV_PROMOTIONS_KEY]);
 
   // A failed read must not look like "no settings saved" and reset the screen.
   if (error) throw error;
-  return Object.fromEntries(
-    TV_SCREEN_IDS.map((screen) => [
-      screen,
-      parseTvConfig(data.find((row) => row.key === tvConfigKey(screen))?.value, screen),
-    ]),
-  ) as TvConfigs;
+  const valueOf = (key: string) => data.find((row) => row.key === key)?.value;
+  return {
+    configs: Object.fromEntries(
+      TV_SCREEN_IDS.map((screen) => [
+        screen,
+        parseTvConfig(valueOf(tvConfigKey(screen)), screen),
+      ]),
+    ) as TvConfigs,
+    promotions: parseTvPromotions(valueOf(TV_PROMOTIONS_KEY)),
+  };
 }
 
 /** Everything the admin needs; null when the menu or settings cannot be verified. */
 export async function getTvAdminState() {
   try {
-    const [menu, configs, products] = await Promise.all([
+    const [menu, { configs, promotions }, products] = await Promise.all([
       getQrMenuData(),
-      loadTvConfigs(),
+      loadTvSettings(),
       getTvPhotos(),
     ]);
     if (menu.status !== "ready") return null;
-    const photos = { products, media: getTvMediaUrls(configs) };
-    return { categories: menu.categories, configs, photos };
+    return {
+      categories: menu.categories,
+      configs,
+      promotions,
+      photos: {
+        products: products.small,
+        media: getTvMediaUrls(TV_SCREEN_IDS.flatMap((screen) => configs[screen].media)),
+      },
+      promotionPhotos: {
+        products: products.large,
+        media: getTvMediaUrls(
+          promotions.flatMap(({ image }) => image ?? []),
+          TV_PROMOTION_IMAGE_WIDTH,
+        ),
+      },
+    };
   } catch {
     console.error("TV state unavailable: settings could not be read.");
     return null;
@@ -63,6 +88,16 @@ export async function getTvState(screen: TvScreenId): Promise<TvState | null> {
     version: process.env.VERCEL_GIT_COMMIT_SHA?.trim() ?? "",
     config,
     categories,
+    promotions:
+      config.displayMode === "menu"
+        ? []
+        : getScreenPromotions(
+            screen,
+            state.promotions,
+            state.categories,
+            state.promotionPhotos,
+            config.animate,
+          ),
     photos: {
       products: only(
         state.photos.products,

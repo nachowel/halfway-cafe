@@ -1,0 +1,184 @@
+/* Full-screen promotions in the menu's own colours. One --u is one pixel of
+   the 1920x1080 design; the --p-* sizes come from lib/tv/tv-promotions.ts. */
+.stage {
+  --accent: #4fe0c0;
+  --ground: #16191c;
+  --photo-width: 960;
+  position: relative;
+  width: calc(var(--u) * 1920);
+  height: calc(var(--u) * 1080);
+  overflow: hidden;
+  background: var(--ground);
+  color: #fff;
+  font-family: var(--font-tv), sans-serif;
+  font-weight: 500;
+  text-align: left;
+}
+
+.stage[data-template="special"] {
+  --accent: #ffcf5c;
+}
+
+.stage[data-template="try"] {
+  --accent: #ff9257;
+}
+
+.text {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--u) * 120);
+  bottom: calc(var(--u) * 100);
+  left: calc(var(--u) * 80);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: calc(var(--u) * var(--p-gap));
+  width: calc(var(--u) * var(--p-width));
+}
+
+.kicker {
+  padding-left: calc(var(--u) * 22);
+  border-left: calc(var(--u) * 10) solid var(--accent);
+  color: var(--accent);
+  font-size: calc(var(--u) * var(--p-kicker));
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+
+.title {
+  font-family: inherit;
+  font-size: calc(var(--u) * var(--p-title));
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.02;
+}
+
+.subtitle {
+  font-size: calc(var(--u) * var(--p-subtitle));
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.description {
+  color: #d5dadd;
+  font-size: calc(var(--u) * var(--p-description));
+  line-height: 1.25;
+}
+
+.price {
+  padding: calc(var(--u) * 6) calc(var(--u) * 34) calc(var(--u) * 12);
+  border-radius: calc(var(--u) * 20);
+  background: var(--accent);
+  color: #14171a;
+  font-size: calc(var(--u) * var(--p-price));
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.photo {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: calc(var(--u) * var(--photo-width));
+  height: 100%;
+}
+
+/* Today's Special: the plate as one large circle. */
+.stage[data-template="special"] .photo {
+  top: calc(var(--u) * 85);
+  right: calc(var(--u) * 55);
+  width: calc(var(--u) * 910);
+  height: calc(var(--u) * 910);
+  border-radius: 50%;
+}
+
+.stage[data-template="special"]::before {
+  position: absolute;
+  top: calc(var(--u) * 53);
+  right: calc(var(--u) * 23);
+  width: calc(var(--u) * 974);
+  height: calc(var(--u) * 974);
+  border: calc(var(--u) * 6) solid var(--accent);
+  border-radius: 50%;
+  content: "";
+}
+
+/* Try Something New: the photo on the left. */
+.stage[data-template="try"] .photo {
+  right: auto;
+  left: 0;
+}
+
+.stage[data-template="try"] .text {
+  left: calc(var(--u) * 1030);
+}
+
+.stage[data-template="try"] .brand {
+  left: calc(var(--u) * 1030);
+}
+
+.stage[data-template="try"] .allergens {
+  left: calc(var(--u) * 1030);
+}
+
+/* Food & Drink Promotion: a wide photo that fades into the text side. */
+.stage[data-template="offer"] {
+  --photo-width: 1400;
+}
+
+.stage[data-template="offer"][data-photo="true"]::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgb(22, 25, 28) 28%,
+    rgba(22, 25, 28, 0.86) 40%,
+    rgba(22, 25, 28, 0) 60%
+  );
+  content: "";
+}
+
+/* Without a photo the text takes the middle of the screen. */
+.stage[data-photo="false"] .text {
+  left: calc(var(--u) * 545);
+}
+
+.stage[data-photo="false"]::before {
+  display: none;
+}
+
+.brand {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--u) * 36);
+  left: calc(var(--u) * 80);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 16);
+  font-size: calc(var(--u) * 38);
+  font-weight: 700;
+}
+
+.logo {
+  width: calc(var(--u) * 56);
+  height: calc(var(--u) * 56);
+  border-radius: calc(var(--u) * 10);
+}
+
+.allergens {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(var(--u) * 34);
+  left: calc(var(--u) * 80);
+  color: #c6ccd1;
+  font-size: calc(var(--u) * 26);
+}
+
+.allergens strong {
+  color: var(--accent);
+}

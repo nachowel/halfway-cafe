@@ -3,9 +3,8 @@ import "server-only";
 import mapping from "../../data/cloudinary-assets.v1.json";
 import { resolvePublicImage } from "../public-images.server";
 import { createLivePublicServerClient } from "../supabase-public";
-import { TV_SCREEN_IDS, type TvConfigs } from "./tv-config";
 import { getTvMediaUrl, type CloudinaryKeys } from "./tv-media-core";
-import type { TvPhotos } from "./tv-media";
+import type { TvImage, TvPhotos } from "./tv-media";
 
 const PATH_BY_REFERENCE = new Map(
   mapping.assets.map((asset) => [`cloudinary/${asset.publicId}`, asset.objectPath]),
@@ -19,35 +18,38 @@ export function getCloudinaryKeys(): CloudinaryKeys | null {
   return cloudName && apiKey && apiSecret ? { cloudName, apiKey, apiSecret } : null;
 }
 
-/** Signed URLs for every uploaded image the TVs refer to. */
-export function getTvMediaUrls(configs: TvConfigs): TvPhotos["media"] {
+/** Signed URLs for uploaded images, by public ID. */
+export function getTvMediaUrls(images: TvImage[], maxWidth?: number): TvPhotos["media"] {
   const keys = getCloudinaryKeys();
   if (!keys) return {};
   return Object.fromEntries(
-    TV_SCREEN_IDS.flatMap((screen) => configs[screen].media).map((entry) => [
-      entry.publicId,
-      getTvMediaUrl(entry, keys),
-    ]),
+    images.map((image) => [image.publicId, getTvMediaUrl(image, keys, maxWidth)]),
   );
 }
 
 /**
- * Photo per product id, from the image saved on the product. Stock photos and
+ * Photo per product id, small for the menu and large for promotions, from the
+ * image saved on the product. Stock photos and
  * images outside the approved set are left out. Photos are decoration, so a
  * failure here must never take the menu down.
  */
-export async function getTvPhotos(): Promise<Record<string, string>> {
+export async function getTvPhotos(): Promise<
+  Record<"small" | "large", Record<string, string>>
+> {
   const supabase = createLivePublicServerClient();
   const { data } =
     (await supabase?.from("menu_items").select("id, image_url").eq("active", true)) ?? {};
 
-  const photos: Record<string, string> = {};
+  const small: Record<string, string> = {};
+  const large: Record<string, string> = {};
   for (const { id, image_url: source } of data ?? []) {
-    const image = resolvePublicImage(PATH_BY_REFERENCE.get(source) ?? source, "thumbnail");
+    const path = PATH_BY_REFERENCE.get(source) ?? source;
+    const image = resolvePublicImage(path, "thumbnail");
     // "supabase" is the public copy of the same photo, used without Cloudinary keys.
     if (image?.provider === "cloudinary" || image?.provider === "supabase") {
-      photos[id] = image.src;
+      small[id] = image.src;
+      large[id] = resolvePublicImage(path, "content")?.src ?? image.src;
     }
   }
-  return photos;
+  return { small, large };
 }

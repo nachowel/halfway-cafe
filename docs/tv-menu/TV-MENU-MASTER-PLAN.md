@@ -9,16 +9,18 @@ Son güncelleme: 22 Aralık 2026
 | TV-03 Üç ekranlı sabit menü ve yönetim paneli | Tasarım yönü onaylandı |
 | TV-04 Hareketli görseller ve son tasarım | Yerelde hazır |
 | TV-04B Admin kontrolleri ve gerçek Cloudinary denemesi | Admin kontrolleri yerelde hazır. Deneme onaylandı, ancak yapılamadı: `.env.local` içindeki Cloudinary anahtarları boş |
-| TV-05 Gerçek cihaz ve yayına hazırlık | Başlamadı |
+| TV-05 Reklam ve slayt sistemi | Yerelde hazır, onay bekliyor |
+| TV-06 Gerçek cihaz ve yayına hazırlık | Başlamadı |
 
 Bölüm 1–4, TV-01 sırasındaki durumu anlatır. Aşağıdaki kesin gereksinimlerle çelişen her ifadede bu gereksinimler geçerlidir.
 
 ## Kesin işletme gereksinimleri
 
-İşletme sahibinin 22 Aralık 2026 tarihli iki düzeltmesi:
+İşletme sahibinin 22 Aralık 2026 tarihli düzeltmeleri ve TV-05 kararları:
 
 - **Üç yatay televizyon vardır:** TV 1 85 inç, TV 2 ve TV 3 43 inç. Üçü birlikte bütün aktif ürünleri aynı anda ve sürekli gösterir.
-- Her TV **sabit bir dijital menü panosudur**. Kategoriler, ürün adları, açıklamalar, fiyatların yeri ve kolonlar yerinde kalır. Hiçbir TV sayfa değiştirmez, reklam veya promosyon menünün tamamını kapatmaz.
+- Her TV **sabit bir dijital menü panosudur**. Kategoriler, ürün adları, açıklamalar, fiyatların yeri ve kolonlar yerinde kalır. Menü hiçbir TV'de sayfa değiştirmez veya kaymaz.
+- **Reklam yalnızca TV 2 ve TV 3'te gösterilebilir** (TV-05). TV 1 her zaman menüyü gösterir, bu nedenle menü üç ekrandan birden kalkamaz.
 - **Önce içerik gelir.** Ekranın yaklaşık %85–90'ı menü bilgisine ayrılır. Büyük dekoratif görsel, büyük logo ve gereksiz boşluk yoktur. Zemin koyu, kontrast yüksek, fiyatlar belirgin ve hizalıdır.
 - Hareket eden tek şey küçük yemek fotoğrafı alanlarıdır. GIF ve Animated WebP daha sonra bu alanlara eklenir. Hareket metni, fiyatı ve yerleşimi etkilemez.
 - **TV tasarımlarında QR kod yoktur.**
@@ -29,7 +31,7 @@ Bölüm 1–4, TV-01 sırasındaki durumu anlatır. Aşağıdaki kesin gereksini
 
 - **TV-02 bu mimariyle tamamlandı.** Yeni tablo, migration, npm paketi veya Firebase gerekmiyor.
 - **Fiyatlar tek kaynaktan gelir.** TV, QR menünün kullandığı `getQrMenuData()` fonksiyonunu kullanır. Admin panelindeki fiyat değişikliği en geç yaklaşık 20 saniyede TV'ye yansır.
-- **108 ürün üç sabit ekrana dağılır:** TV 1'de 60, TV 2'de 23, TV 3'te 25. Sayfalama, rotasyon ve tam ekran slayt modları yoktur (bölüm 5.4).
+- **108 ürün üç sabit ekrana dağılır:** TV 1'de 60, TV 2'de 23, TV 3'te 25. Menüde sayfalama ve rotasyon yoktur (bölüm 5.4). TV 2 ve TV 3 isteğe bağlı olarak menüyle dönüşümlü reklam gösterebilir (bölüm 5.9).
 - **Her TV'nin ayarı `site_settings` tablosunda ayrı bir JSON satırıdır.** Satır yokken TV varsayılan dağılımla çalışır.
 - **Cami TV App'ten mantık alınır, bileşenler kopyalanmaz.** En değerli parçalar slayt sayacı, bozuk görselden kurtarma ve ekran ölçekleme mantığıdır. Üç davranış bilerek değiştirilir (bölüm 3).
 - **Yayın cihazı kararı verildi:** Android / Google TV üzerinde Fully Kiosk Browser (bölüm 5.8).
@@ -128,7 +130,7 @@ Planı etkileyen üç bulgu:
 
 ```text
 Admin (telefon)
-  ├─ Ayarlar ── server action ──> site_settings ("tv_config:1", "tv_config:2", "tv_config:3")
+  ├─ Ayarlar ── server action ──> site_settings ("tv_config:1", "tv_config:2", "tv_config:3", "tv_promotions")
   └─ Görsel ─── sunucudan imza ─> tarayıcı ──> Cloudinary (halfway-cafe/tv/...)
 
 categories + menu_items ─┐
@@ -147,6 +149,8 @@ Uygulanan model:
 ```ts
 interface TvConfig {
   schemaVersion: 1;
+  displayMode: "menu" | "slideshow" | "both"; // TV 1'de her zaman "menu"
+  menuSeconds: number;          // reklamlar arasında menünün süresi, 10-900 saniye
   categorySlugs: string[];      // bu TV'deki kategoriler, pano sırasıyla
   itemOrder: string[];          // yalnızca TV'ye özel ürün sırası
   hiddenItemIds: string[];
@@ -178,7 +182,7 @@ Başlangıç dağılımı:
 | TV 3, 43 inç | `/tv/3` | `tv_config:3` | Panini, Kids Menu, Drinks | 25 |
 
 - `/tv` adresi `/tv/1` sayfasını açar. Başka ekran numaraları 404 döner.
-- Üç ayar tek istekte birlikte yazılır. Böylece bir kategori bir TV'den diğerine taşınırken yarım kayıt oluşmaz.
+- Üç TV ayarı ve reklam listesi (`tv_promotions`) tek istekte birlikte yazılır. Böylece bir kategori bir TV'den diğerine taşınırken yarım kayıt oluşmaz.
 - Admin panelinde bir kategoriyi bir TV'de seçmek onu diğerlerinden kaldırır. Yüklenen görselleri ve gizlenen ürünleri de yeni TV'ye taşınır.
 - Hiçbir TV'de görünmeyen aktif ürünler admin panelinde sayı ve adlarıyla listelenir. Siteye eklenen yeni bir **kategori** TV'ye kendiliğinden gelmez, bu listede görünür. TV'de olan bir kategoriye eklenen yeni **ürün** kendiliğinden görünür.
 
@@ -248,7 +252,7 @@ Yükleme tek başına yayını değiştirmez. Görsel önce önizlemede görün�
 | Animated WebP, kalite 80 | 607 KB | 40 | 36,3 dB |
 | Animated WebP, kalite 90 | 958 KB | 40 | 39,1 dB |
 
-WebP en iyi GIF'in yaklaşık %22'si boyutunda ve daha nettir. Admin paneli WebP önerir, GIF desteklenmeye devam eder. Yüklenen GIF'ler TV'ye zaten WebP olarak gönderilir. Kullanılacak TV'lerdeki WebView'ün oynatması TV-05'te doğrulanır.
+WebP en iyi GIF'in yaklaşık %22'si boyutunda ve daha nettir. Admin paneli WebP önerir, GIF desteklenmeye devam eder. Yüklenen GIF'ler TV'ye zaten WebP olarak gönderilir. Kullanılacak TV'lerdeki WebView'ün oynatması TV-06'te doğrulanır.
 
 **Set Breakfast 5.** Veritabanı bu ürün için yanlışlıkla `set1.png` dosyasını gösteriyor. Doğru fotoğraf kafenin depolamasında duruyor (`set breakfast/set5.png`). Kodda bu ürüne özel kural yoktur. Genel kural şudur: önceki bir kartta kullanılan fotoğraf ikinci kez gösterilmez. Bu nedenle Set 5, Media bölümünden görsel eklenene veya ürünün fotoğrafı menü panelinden düzeltilene kadar fotoğrafsız görünür. Panel fotoğrafsız kartları adıyla bildirir.
 
@@ -258,7 +262,7 @@ WebP en iyi GIF'in yaklaşık %22'si boyutunda ve daha nettir. Admin paneli WebP
 - **Bir saat veri alınamazsa:** fiyatlar kaldırılır, müşteri personele yönlendirilir. Bağlantı dönünce menü kendiliğinden gelir.
 - **İlk açılışta veri yoksa:** aynı personel yönlendirme ekranı görünür. `src/data/menu.ts` içindeki örnek fiyatlar asla kullanılmaz.
 - **Yeni sürüm yayınlanırsa:** yanıttaki sürüm açık sayfanınkinden farklıysa TV bir kez yenilenir. Önce açık olan TV adresinin açılabildiği denenir. Her sürüm için en fazla bir yenileme yapılır, böylece döngü oluşmaz. Sürüm bilgisi Vercel'in `VERCEL_GIT_COMMIT_SHA` değişkeninden gelir.
-- **Sınır:** TV internet yokken kapatılıp açılırsa sayfa yüklenmez. Fully Kiosk Browser'ın ağ dönünce yeniden yükleme ayarı bunun için kullanılır, TV-05'te doğrulanır.
+- **Sınır:** TV internet yokken kapatılıp açılırsa sayfa yüklenmez. Fully Kiosk Browser'ın ağ dönünce yeniden yükleme ayarı bunun için kullanılır, TV-06'te doğrulanır.
 
 ### 5.7 Site arayüzünden ayırma
 
@@ -275,7 +279,37 @@ Cami TV App ile aynı yöntem kullanılır.
 - Yayın adresleri: `https://halfwaycafe.co.uk/tv/1`, `/tv/2` ve `/tv/3`. Her cihaza kendi adresi girilir.
 - Tam ekran, otomatik açılış ve ekranı açık tutma Fully Kiosk Browser'ın görevidir. Web uygulamasında ayrıca geliştirilmez.
 - Güncel Android WebView hedeflenir. Tizen veya webOS uygulaması ve eski TV tarayıcısı uyumluluğu kapsam dışıdır.
-- Televizyonların marka ve modeli ön koşul değildir. Gerçek cihaz uyumluluğu TV-05'te doğrulanır.
+- Televizyonların marka ve modeli ön koşul değildir. Gerçek cihaz uyumluluğu TV-06'te doğrulanır.
+
+### 5.9 Reklamlar ve slayt gösterimi
+
+**Gösterim modları.** TV 2 ve TV 3 birbirinden bağımsız olarak Menu only, Menu + slideshow veya Slideshow only modunda çalışır. Dönüşümlü modda sıra şudur: menü, reklam, menü, sonraki reklam. Menü süresi TV'ye, reklam süresi her reklama özeldir. TV 1'e başka bir mod gönderilse bile sunucu onu "menu" olarak kaydeder.
+
+**Cami TV App'ten alınan mantık:** tek zamanlayıcılı ve saati dışarıdan verilen denetleyici, değişmeyen bölümün süresini koruyan güncelleme, altta hep bağlı kalan ana ekran. Halfway'de farklı olarak ekrandaki içerik, sonraki görsel tamamen yüklenene kadar kalır. Kod kopyalanmadı, Cami projesinde değişiklik yapılmadı.
+
+**Menü her zaman yedektir.** Gösterilecek reklam yoksa, görseli açılmıyorsa veya bir reklam kapatılırsa ekranda menü olur. Bir reklamın görseli açılmazsa sıradaki reklama geçilir.
+
+**Reklam kaydı** (`site_settings` içinde `tv_promotions`, en fazla 50 reklam): şablon, isteğe bağlı menü ürünü, başlık, alt başlık, açıklama, fiyat, görsel, TV 2 ve/veya TV 3, süre (5–300 saniye), başlangıç, bitiş, aktif/pasif. Sıra listedeki sıradır.
+
+- **Fiyat:** menü ürünü seçilen reklamda fiyat her zaman canlı menüden gelir ve kayda yazılmaz. Birden fazla fiyatı olan üründe "From £2.20" gösterilir. Elle fiyat yalnızca ürün seçilmeyen, serbest metinli reklamda girilebilir.
+- **Menüden kalkan ürünün** reklamı kendiliğinden durur, panel nedenini yazar.
+- **Tarihler** kafenin saatidir (Europe/London, yaz saati dahil). TV'nin saati yanlışsa sunucu saatine göre düzeltilir.
+- **Görsel sırası:** yüklenen görsel, seçilen site fotoğrafı, ürünün kendi fotoğrafı.
+
+**Şablonlar:** New on the Menu, Today's Special, Try Something New, Food & Drink Promotion. Hepsi 16:9'dur ve menünün renklerini kullanır. Başlık, sığan en büyük boyutta yazılır.
+
+**Animasyon üretimi için ölçüler.** Animasyonlar ayrıca üretilir, panelden yüklenir. Kamera sabit, zemin sade, döngü dikişsiz olmalıdır. Biçim Animated WebP, kalite 80, saniyede 10–12 karedir. Üst sınır 10 MB'dir; genişlik × yükseklik × kare sayısı 50 milyonu aşmamalıdır (Cloudinary ücretsiz plan sınırı, ikincil kaynaklara göre).
+
+| İçerik | Yeri | Ölçü | Döngü |
+|---|---|---|---|
+| Dönen kahvaltı tabağı | TV 1 set kartı (daire), Today's Special (daire) | 800×800, tepeden, tabak ortada | 5–6 sn, tam tur |
+| Dönen burger | Burgers başlığı, reklam | 960×540 veya 960×960 | 4–5 sn, tam tur |
+| Buharı tüten yemek | Lunch başlığı, reklam | 960×540 | 3–4 sn |
+| Fincana akan kahve | Hot Drinks başlığı, reklam | 960×540 veya 960×960 | 4–5 sn |
+| Eriyen peynir | Panini veya Jacket Potatoes başlığı, reklam | 960×540 | 3–4 sn |
+| Bardağa dökülen soğuk içecek | Cold Drinks başlığı, reklam | 960×540 veya 960×960 | 4–5 sn |
+
+Başlık yanındaki alan küçüktür (yaklaşık 145×75 tasarım pikseli). Akış ve buhar gibi ince hareketler reklamda ve TV 1 kartlarında daha iyi görünür.
 
 ## 6. Önerilen dosya yapısı
 
@@ -291,7 +325,11 @@ src/
     tv/TvClient.tsx                   TV-02: sorgulama ve sürüm
     tv/TvStage.tsx + .module.css      TV-03: sabit pano, üç koyu şablon
     tv/TvPhotoSlot.tsx                TV-03, TV-04: hareketli görsel alanı
+    tv/TvPlayer.tsx + .module.css     TV-05: menü ve reklam geçişleri
+    tv/TvPromotionStage.tsx + .css    TV-05: dört reklam şablonu
     admin/tv/...                      TV-03
+    admin/tv/TvPromotionsPanel.tsx    TV-05: modlar ve reklam listesi
+    admin/tv/TvPromotionEditor.tsx    TV-05: reklam düzenleme
     admin/tv/TvMediaPanel.tsx         TV-04: medya yönetimi
     admin/tv/upload-tv-image.ts       TV-04: tarayıcıdan yükleme
     admin/AdminSidebar.tsx            TV-03: bir menü satırı
@@ -307,6 +345,8 @@ src/
     tv-state.server.ts                TV-02: veri toplama
     tv-media.ts         + test        TV-04: görsel kaydı ve dosya kontrolü
     tv-media-core.ts                  TV-04: imzalama ve doğrulama
+    tv-promotions.ts    + test        TV-05: reklam kaydı, tarih, fiyat
+    tv-show.ts          + test        TV-05: menü ve reklam sırası
 scripts/dev/tv-mock-supabase.mjs      TV-03: bellekte çalışan sahte veritabanı
 ```
 
@@ -333,7 +373,11 @@ Her faz sonunda durulur ve onay beklenir. Push ve deployment yapılmaz.
 - Zaten vardı, değiştirilmedi: TV'ye göre kategori ve ürün dağılımı, sıralama, açıklama, logo ve hareket ayarları, görsel süresi, GIF ve WebP yükleme, tek TV önizlemesi.
 - **Kalan:** Cloudinary anahtarları `.env.local` dosyasına girildikten sonra `halfway-cafe/tv` klasörüne tek GIF yüklenir ve 40 karenin tamamının korunduğu doğrulanır.
 
-### TV-05: Gerçek cihaz ve yayına hazırlık
+### TV-05: Reklam ve slayt sistemi
+- TV 2 ve TV 3 için üç gösterim modu, reklam yönetimi, dört şablon, zamanlama, canlı önizleme (bölüm 5.9).
+- **Kabul:** TV 1 menüden ayrılmaz, TV 2 ve TV 3 bağımsız çalışır, geçişlerde boş veya yarım görsel görünmez, menü yazıları yerinden oynamaz, menü ürününün fiyatı canlı menüden gelir.
+
+### TV-06: Gerçek cihaz ve yayına hazırlık
 - Üç gerçek TV'de, müşterinin durduğu yerden okunabilirlik, bellek ve uzun süreli çalışma kontrolü.
 - Kısa kullanım kılavuzu ve yayın kontrol listesi.
 - **Kabul:** üç TV bir iş günü boyunca kesintisiz çalışır.
@@ -342,8 +386,8 @@ Her faz sonunda durulur ve onay beklenir. Push ve deployment yapılmaz.
 
 | Risk | Etki | Önlem |
 |---|---|---|
-| Cihazdaki Android WebView güncel olmayabilir | Düzen beklenenden farklı görünebilir | WebView güncel tutulur, TV-05'te gerçek cihazda kontrol edilir |
-| Büyük animasyonlar TV belleğini zorlar | Takılma veya tarayıcının kapanması | 960 px sınırı, küçük alanlar ve alan başına en fazla üç görsel, TV-05'te uzun süreli test |
+| Cihazdaki Android WebView güncel olmayabilir | Düzen beklenenden farklı görünebilir | WebView güncel tutulur, TV-06'te gerçek cihazda kontrol edilir |
+| Büyük animasyonlar TV belleğini zorlar | Takılma veya tarayıcının kapanması | 960 px sınırı, küçük alanlar ve alan başına en fazla üç görsel, TV-06'te uzun süreli test |
 | Cloudinary planının animasyon sınırları. İkincil kaynaklara göre ücretsiz plan 10 MB ve toplam 50 megapiksel | 1280×720 animasyon yaklaşık 54 karede sınıra ulaşır | Cloudinary'nin ret nedeni admin panelinde gösterilir. Öneri: 960×540, birkaç saniyelik döngü |
 | Yerel geliştirme canlı veriye bağlı | Test kaydı üretimi değiştirir | Kaydetme, `scripts/dev/tv-mock-supabase.mjs` ile denenir. Gerçek kayıt için ayrı izin istenir |
 | RLS yazma politikaları doğrulanmadı | Yetki varsayımı yanlış olabilir | Gerçek kaydetme denemesinden önce `pg_policies` salt okunur sorguyla kontrol edilir |
@@ -361,7 +405,7 @@ Yalnızca değişen ve doğrudan etkilenen kod test edilir.
 | Tarayıcı | `/tv/1`–`/tv/3`: 1280×720, 1920×1080, 3840×2160. `/admin/tv-menu`: 390 px telefon |
 | Kesinti | Ağ kapatılıp açılır, son içeriğin kaldığı ve kendiliğinden düzeldiği görülür |
 | Gerileme | `/`, `/qr-menu` ve `/admin/dashboard` için kısa görsel kontrol |
-| Gerçek cihaz | TV-05'te kullanılacak televizyonda |
+| Gerçek cihaz | TV-06'te kullanılacak televizyonda |
 
 Örnek komut:
 
@@ -411,6 +455,19 @@ TV-04 kontrolleri, kafenin kendi fotoğraflarından yapılan deneme animasyonlar
 | TV-04 yükleme ve yayın kontrolleri | Yeni derlemede yeniden geçti |
 | Gerçek Cloudinary yüklemesi | **Yapılmadı**, anahtarlar boş |
 
+| TV-05 kontrolü | Sonuç |
+|---|---|
+| Süreler | TV 2: menü 10 sn, reklam 5 sn. TV 3: menü 15 sn, reklam 5 sn. İkisi de kendi süresinde ve sırasında döndü |
+| TV 1 | 38 saniye boyunca menüde kaldı, bütün metinler aynı yerde |
+| Geçişler | Hiç boş veya yarım yüklenmiş reklam görünmedi |
+| Yalnızca slayt | Reklamlar arasında menü görünmedi. Son reklam kaldırılınca menü döndü |
+| Fiyat değişikliği | Reklam ekrandayken güncellendi, animasyon baştan başlamadı |
+| Tarihler | TV saati üç gün ileriyken bile yalnızca süresi gelen reklam oynadı |
+| Bozuk görsel, internet kesintisi | Bozuk reklam atlandı, kesintide menü ve reklamlar devam etti |
+| Yönetim | Oluşturma, düzenleme, kaldırma, sıralama, kapatma ve yükleme çalışıyor. Kaydetmeden önce TV'ler değişmedi |
+| 390 px telefon | Listede ve düzenlemede yana kayma yok |
+| TV-04 ve TV-04B kontrolleri | Yeniden geçti |
+
 ### Duvardaki menü ile veritabanı arasındaki farklar
 
 Karşılaştırma, işletme sahibinin gönderdiği menü fotoğraflarından yapıldı. Hiçbir ürün veya fiyat eklenmedi ya da değiştirilmedi.
@@ -443,7 +500,7 @@ Karşılaştırma, işletme sahibinin gönderdiği menü fotoğraflarından yap�
 | Güncel fiyatlar ve eksik ürünler | TV'ler yayına alınmadan önce |
 | Set Breakfast 5 fotoğrafının admin panelinden düzeltilmesi (site ve QR menü için) | Uygun olduğunda |
 | Gerçek veritabanında bir kaydetme denemesi | Cloudinary denemesiyle birlikte |
-| Üç gerçek televizyonda deneme | TV-05 başında |
+| Üç gerçek televizyonda deneme | TV-06 başında |
 
 **Ayrı bakım işleri (TV kapsamı dışında):**
 

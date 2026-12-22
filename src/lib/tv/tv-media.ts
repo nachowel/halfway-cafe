@@ -10,13 +10,16 @@ const MAX_MEDIA = 60;
 const PUBLIC_ID = /^halfway-cafe\/tv\/[a-z0-9][a-z0-9-]{0,120}$/;
 const TARGET = /^(category|item):[A-Za-z0-9_-]{1,100}$/;
 
-export interface TvMedia {
+export interface TvImage {
   publicId: string;
   version: number;
   format: TvMediaFormat;
   animated: boolean;
   /** File name, shown in the admin only. */
   label: string;
+}
+
+export interface TvMedia extends TvImage {
   /** "category:<slug>" for the photo beside a heading, "item:<id>" for a product. */
   target: string;
 }
@@ -45,31 +48,41 @@ export function isTvMediaFormat(value: unknown): value is TvMediaFormat {
   return TV_MEDIA_FORMATS.some((format) => format === value);
 }
 
+export function normalizeTvImage(value: unknown): TvImage | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { publicId, version, format, animated, label } = value as Record<string, unknown>;
+  if (
+    !isTvMediaPublicId(publicId) ||
+    !Number.isSafeInteger(version) ||
+    (version as number) < 1 ||
+    !isTvMediaFormat(format)
+  ) {
+    return null;
+  }
+  return {
+    publicId,
+    version: version as number,
+    format,
+    animated: animated === true,
+    label: typeof label === "string" ? label.slice(0, 80) : "",
+  };
+}
+
 export function normalizeTvMedia(value: unknown): TvMedia[] {
   if (!Array.isArray(value)) return [];
   const media: TvMedia[] = [];
   for (const entry of value) {
-    if (typeof entry !== "object" || entry === null) continue;
-    const { publicId, version, format, animated, label, target } = entry as Record<string, unknown>;
+    const image = normalizeTvImage(entry);
+    const target: unknown = image && entry.target;
     if (
-      !isTvMediaPublicId(publicId) ||
-      !Number.isSafeInteger(version) ||
-      (version as number) < 1 ||
-      !isTvMediaFormat(format) ||
+      !image ||
       typeof target !== "string" ||
       !TARGET.test(target) ||
-      media.some((known) => known.publicId === publicId)
+      media.some((known) => known.publicId === image.publicId)
     ) {
       continue;
     }
-    media.push({
-      publicId,
-      version: version as number,
-      format,
-      animated: animated === true,
-      label: typeof label === "string" ? label.slice(0, 80) : "",
-      target,
-    });
+    media.push({ ...image, target });
   }
   return media.slice(0, MAX_MEDIA);
 }
