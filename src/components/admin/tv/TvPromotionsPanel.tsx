@@ -10,6 +10,7 @@ import {
   TV_PROMOTION_HEADLINES,
   TV_PROMOTION_SCREENS,
   buildPromotionView,
+  canAlternate,
   cafeTime,
   createTvPromotion,
   getPromotionStatus,
@@ -26,10 +27,12 @@ const MODES: { value: TvDisplayMode; label: string }[] = [
 const MENU_SECONDS = [10, 15, 20, 30, 45, 60, 90, 120, 180, 300, 600, 900];
 
 export default function TvPromotionsPanel({
+  alternate,
   categories,
   configs,
   editingId,
   itemCounts,
+  onAlternate,
   onChange,
   onEdit,
   onUploaded,
@@ -37,11 +40,13 @@ export default function TvPromotionsPanel({
   promotions,
   updateScreen,
 }: {
+  alternate: boolean;
   categories: QrMenuCategory[];
   configs: TvConfigs;
   editingId: string | null;
   /** Menu products on each TV. */
   itemCounts: Record<TvScreenId, number>;
+  onAlternate: (alternate: boolean) => void;
   onChange: (change: (promotions: TvPromotion[]) => TvPromotion[]) => void;
   onEdit: (id: string | null) => void;
   onUploaded: (image: TvImage, url: TvMediaUrl) => void;
@@ -134,6 +139,21 @@ export default function TvPromotionsPanel({
               </div>
             );
           })}
+          <div className="border-t border-neutral-100 pt-3">
+            <Toggle
+              label="Alternate Promotions"
+              hint="TV 2 and TV 3 take turns. While one shows a promotion, the other shows the menu."
+              checked={alternate}
+              onChange={onAlternate}
+            />
+            {alternate ? (
+              <p className="text-xs text-neutral-700">
+                {canAlternate(configs)
+                  ? "Both TVs use the longer of the two menu times, or more if the other TV needs it for its turn."
+                  : "This works when both TVs are set to Menu + slideshow. Until then each TV follows its own choice."}
+              </p>
+            ) : null}
+          </div>
         </div>
       </Panel>
 

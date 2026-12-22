@@ -15,7 +15,9 @@ import { getTvTheme } from "@/lib/tv/tv-theme";
 import styles from "./TvClient.module.css";
 
 const REQUEST_TIMEOUT_MS = 10_000;
-const CLOCK_TOLERANCE_MS = 30_000;
+/** Slower answers say too little about the time for TV 2 and TV 3 to take turns by. */
+const CLOCK_MAX_ROUND_TRIP_MS = 3_000;
+const CLOCK_TOLERANCE_MS = 1_000;
 const RELOAD_KEY = "halfway_tv_reloaded_for";
 
 /** One array, so the player does not see a new list on every render. */
@@ -25,11 +27,16 @@ async function fetchFresh(url: string) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
+    const sentAt = Date.now();
     const response = await fetch(url, { cache: "no-store", signal: controller.signal });
+    const roundTrip = Date.now() - sentAt;
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return {
       text: await response.text(),
-      serverTime: Date.parse(response.headers.get("date") ?? ""),
+      roundTrip,
+      // The header has whole seconds, so half a second is the best guess for the rest.
+      clockOffset:
+        Date.parse(response.headers.get("date") ?? "") + 500 - (sentAt + roundTrip / 2),
     };
   } finally {
     clearTimeout(timeoutId);
@@ -67,23 +74,27 @@ export default function TvClient({
     connectionLost: false,
   });
 
-  const [clockOffset, setClockOffset] = useState(0);
+  const [clock, setClock] = useState({ offset: 0, exact: false });
 
   useEffect(() => {
-    const correctClock = (time: number) => {
-      if (!Number.isFinite(time)) return;
-      const offset = time - Date.now();
-      // Network delay moves this a little on every poll; only a wrong clock matters.
-      setClockOffset((current) => (Math.abs(offset - current) > CLOCK_TOLERANCE_MS ? offset : current));
+    // Rough, as loading the page took time, but enough for start and end dates.
+    setClock({ offset: serverTime - Date.now(), exact: false });
+    const correctClock = (offset: number, roundTrip: number) => {
+      if (!Number.isFinite(offset) || roundTrip > CLOCK_MAX_ROUND_TRIP_MS) return;
+      // Network delay moves this a little on every poll, which is not worth following.
+      setClock((current) =>
+        current.exact && Math.abs(offset - current.offset) <= CLOCK_TOLERANCE_MS
+          ? current
+          : { offset, exact: true },
+      );
     };
-    correctClock(serverTime);
 
     let loadedVersion = initialState?.version ?? "";
     const sync = createTvSync({
       initial: initialState,
       load: async () => {
         const response = await fetchFresh(`/api/tv/state?screen=${screen}`);
-        correctClock(response.serverTime);
+        correctClock(response.clockOffset, response.roundTrip);
         return JSON.parse(response.text);
       },
       onSnapshot: setSnapshot,
@@ -106,6 +117,8 @@ export default function TvClient({
   }, [initialState, screen, serverTime]);
 
   const config = state?.config ?? defaultTvConfig(screen);
+  // Without the exact time this TV cannot know its turn, so it keeps the menu.
+  const waitForClock = Boolean(state?.turns) && !clock.exact;
   const board = useMemo(
     () => (state ? buildTvBoard(screen, state.categories, state.photos, state.config) : null),
     [screen, state],
@@ -115,8 +128,9 @@ export default function TvClient({
     <main className={styles.screen} style={{ background: getTvTheme(config).background }}>
       <TvPlayer
         board={board}
-        clockOffset={clockOffset}
-        promotions={state?.promotions ?? NO_PROMOTIONS}
+        clockOffset={clock.offset}
+        promotions={(!waitForClock && state?.promotions) || NO_PROMOTIONS}
+        turns={state?.turns}
         config={config}
         connectionLost={connectionLost}
         logoSrc={logoSrc}

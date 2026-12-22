@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 
 import { cafeTime, isPromotionDue, type TvPromotionView } from "@/lib/tv/tv-promotions";
-import { createTvShow } from "@/lib/tv/tv-show";
+import { createTvShow, type TvTurns } from "@/lib/tv/tv-show";
 import styles from "./TvPlayer.module.css";
 import TvPromotionStage from "./TvPromotionStage";
 import TvStage from "./TvStage";
@@ -14,6 +14,8 @@ const CLOCK_MS = 5_000;
 
 interface Layer {
   id: string;
+  /** New each time, so a promotion that returns loads and reports again. */
+  key: number;
   phase: "loading" | "in" | "out";
 }
 
@@ -27,16 +29,21 @@ type Show = ReturnType<typeof createTvShow>;
 export default function TvPlayer({
   clockOffset = 0,
   promotions,
+  turns = null,
   ...stage
 }: ComponentProps<typeof TvStage> & {
   /** Correct time minus this device's time, in milliseconds. */
   clockOffset?: number;
   promotions: TvPromotionView[];
+  /** Set while TV 2 and TV 3 take turns. */
+  turns?: TvTurns | null;
 }) {
   const [layers, setLayers] = useState<Layer[]>([]);
   const [now, setNow] = useState<string | null>(null);
   const waiting = useRef(new Map<string, (ready: boolean) => void>());
   const show = useRef<Show | null>(null);
+  const offset = useRef(clockOffset);
+  offset.current = clockOffset;
   const { displayMode, menuSeconds } = stage.config;
 
   // Null until mounted, so the server and the browser first draw the same menu.
@@ -59,8 +66,11 @@ export default function TvPlayer({
   useEffect(() => {
     const resolvers = waiting.current;
     const timers = new Set<ReturnType<typeof setTimeout>>();
+    let key = 0;
     const drop = (keep: (layer: Layer) => boolean) => setLayers((all) => all.filter(keep));
     const controller = createTvShow({
+      clock: () => Date.now() + offset.current,
+      release: (id) => drop((layer) => layer.id !== id),
       prepare: (id) =>
         new Promise<boolean>((resolve) => {
           resolvers.set(id, (ready) => {
@@ -70,7 +80,7 @@ export default function TvPlayer({
           });
           setLayers((all) => [
             ...all.filter((layer) => layer.id !== id),
-            { id, phase: "loading" },
+            { id, key: (key += 1), phase: "loading" },
           ]);
         }),
       onShow: (id) => {
@@ -99,12 +109,13 @@ export default function TvPlayer({
   }, []);
 
   useEffect(() => {
-    show.current?.update({ mode: displayMode, menuSeconds, promotions: due });
+    show.current?.update({ mode: displayMode, menuSeconds, promotions: due, turns });
     // Drops one that is no longer wanted while it loads; it may never report back.
     waiting.current.forEach((settle, id) => {
       if (displayMode === "menu" || !due.some((promotion) => promotion.id === id)) settle(false);
     });
-  }, [displayMode, menuSeconds, due]);
+    // A corrected clock moves the turns.
+  }, [displayMode, menuSeconds, due, turns, clockOffset]);
 
   const covered = layers.some((layer) => layer.phase === "in");
   return (
@@ -112,10 +123,10 @@ export default function TvPlayer({
       <div className={styles.menu} data-covered={covered}>
         <TvStage {...stage} />
       </div>
-      {layers.map(({ id, phase }) => {
+      {layers.map(({ id, key, phase }) => {
         const promotion = promotions.find((entry) => entry.id === id);
         return promotion ? (
-          <div key={id} className={styles.layer} data-phase={phase}>
+          <div key={key} className={styles.layer} data-phase={phase}>
             <TvPromotionStage
               logoSrc={stage.logoSrc}
               promotion={promotion}

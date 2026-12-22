@@ -2,6 +2,7 @@ import type { QrMenuCategory } from "../qr-menu-data.ts";
 import type { TvConfig } from "./tv-config.ts";
 import type { TvPhotos } from "./tv-media.ts";
 import type { TvPromotionView } from "./tv-promotions.ts";
+import type { TvTurns } from "./tv-show.ts";
 
 export const TV_POLL_MS = 20_000;
 export const TV_RETRY_MS = 10_000;
@@ -17,6 +18,8 @@ export interface TvState {
   photos: TvPhotos;
   /** Empty while this TV shows the menu only. */
   promotions: TvPromotionView[];
+  /** Set while TV 2 and TV 3 take turns. */
+  turns: TvTurns | null;
 }
 
 export interface TvSyncSnapshot {

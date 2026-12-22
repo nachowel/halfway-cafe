@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import type { AuthClaimSubject } from "../admin-auth-core.ts";
 import { parseTvConfig } from "./tv-config.ts";
-import { createTvPromotion, parseTvPromotions } from "./tv-promotions.ts";
+import { createTvPromotion, parseTvPromotionSettings } from "./tv-promotions.ts";
 import { saveTvSettingsCore, type TvSettingRow } from "./tv-save-core.ts";
 
 const ADMIN: AuthClaimSubject = { app_metadata: { role: "halfway_admin" } };
@@ -13,7 +13,7 @@ const CONFIGS = {
   "2": { accent: "huge", displayMode: "both" },
   "3": { displayMode: "slideshow" },
 };
-const INPUT = { configs: CONFIGS, promotions: [PROMOTION] };
+const INPUT = { configs: CONFIGS, alternate: true, promotions: [PROMOTION] };
 
 async function save(
   input: unknown,
@@ -63,7 +63,10 @@ test("an admin saves corrected settings for all TVs in one write", async () => {
   );
   assert.equal(writes[0][0].updated_at, "2026-01-02T03:04:05.000Z");
   assert.deepEqual(parseTvConfig(writes[0][1].value, "2"), result.configs["2"]);
-  assert.deepEqual(parseTvPromotions(writes[0][3].value), [PROMOTION]);
+  assert.deepEqual(parseTvPromotionSettings(writes[0][3].value), {
+    alternate: true,
+    promotions: [PROMOTION],
+  });
 });
 
 test("invalid or incomplete input is refused instead of resetting a TV", async () => {

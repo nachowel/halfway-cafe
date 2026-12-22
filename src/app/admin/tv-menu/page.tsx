@@ -31,6 +31,7 @@ export default async function TvMenuAdminPage() {
       categories={state.categories}
       fontClassName={tvFontClassName}
       initialConfigs={state.configs}
+      initialAlternate={state.alternate}
       initialPromotions={state.promotions}
       photos={state.photos}
       promotionPhotos={state.promotionPhotos}

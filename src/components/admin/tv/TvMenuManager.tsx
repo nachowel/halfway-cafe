@@ -19,7 +19,12 @@ import {
   type TvScreenId,
 } from "@/lib/tv/tv-config";
 import { assignTvMedia, type TvMedia, type TvMediaUrl, type TvPhotos } from "@/lib/tv/tv-media";
-import { buildPromotionView, getScreenPromotions, type TvPromotion } from "@/lib/tv/tv-promotions";
+import {
+  buildPromotionView,
+  getScreenPromotions,
+  getTvTurns,
+  type TvPromotion,
+} from "@/lib/tv/tv-promotions";
 import TvContentPanel from "./TvContentPanel";
 import TvDesignPanel from "./TvDesignPanel";
 import TvMediaPanel from "./TvMediaPanel";
@@ -31,6 +36,7 @@ const PREVIEWS = [
   { kind: "wall", label: "See all three TVs together", Icon: LayoutPanelLeft },
   { kind: "tv", label: "Enlarge the preview", Icon: Maximize2 },
 ] as const;
+const PREVIEW_DELAY_MS = 10_000;
 const LEAVE_WARNING = "You have unsaved TV changes. Leave without saving?";
 
 /** Warns before a reload, a closed tab or an admin link loses the draft. */
@@ -61,6 +67,7 @@ function useLeaveWarning(active: boolean) {
 export default function TvMenuManager({
   categories,
   fontClassName,
+  initialAlternate,
   initialConfigs,
   initialPromotions,
   logoSrc,
@@ -69,6 +76,7 @@ export default function TvMenuManager({
 }: {
   categories: QrMenuCategory[];
   fontClassName: string;
+  initialAlternate: boolean;
   initialConfigs: TvConfigs;
   initialPromotions: TvPromotion[];
   logoSrc: string;
@@ -79,12 +87,15 @@ export default function TvMenuManager({
   const [drafts, setDrafts] = useState(initialConfigs);
   const [savedPromotions, setSavedPromotions] = useState(initialPromotions);
   const [promotions, setPromotions] = useState(initialPromotions);
+  const [savedAlternate, setSavedAlternate] = useState(initialAlternate);
+  const [alternate, setAlternate] = useState(initialAlternate);
   const [promotionPhotos, setPromotionPhotos] = useState(initialPromotionPhotos);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [photos, setPhotos] = useState(initialPhotos);
   const [screen, setScreen] = useState<TvScreenId>("1");
   const [tab, setTab] = useState<(typeof TABS)[number]>("Content");
   const [dialog, setDialog] = useState<"tv" | "wall" | null>(null);
+  const [dialogOpenedAt, setDialogOpenedAt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
 
@@ -99,7 +110,8 @@ export default function TvMenuManager({
   const board = boards.find((entry) => entry.id === screen)?.board ?? null;
   const config = drafts[screen];
   const dirty =
-    JSON.stringify([drafts, promotions]) !== JSON.stringify([saved, savedPromotions]);
+    JSON.stringify([drafts, promotions, alternate]) !==
+    JSON.stringify([saved, savedPromotions, savedAlternate]);
 
   const shownIds = new Set(boards.flatMap((entry) => getBoardItemIds(entry.board)));
   const products = categories.flatMap((category) => category.products);
@@ -121,6 +133,17 @@ export default function TvMenuManager({
         ]),
       ),
     [promotions, categories, promotionPhotos, drafts],
+  );
+  // A preview takes its turns from the moment it opens, starting with some menu.
+  const turns = useMemo(
+    () =>
+      Object.fromEntries(
+        TV_SCREEN_IDS.map((id) => [
+          id,
+          getTvTurns(id, { alternate, promotions }, drafts, dialogOpenedAt + PREVIEW_DELAY_MS),
+        ]),
+      ),
+    [alternate, promotions, drafts, dialogOpenedAt],
   );
   const editing = tab === "Promotions" && promotions.find(({ id }) => id === editingId);
   const editedView = editing
@@ -168,10 +191,11 @@ export default function TvMenuManager({
     setSaving(true);
     setMessage(null);
     try {
-      const result = await saveTvSettings({ configs: drafts, promotions });
+      const result = await saveTvSettings({ configs: drafts, alternate, promotions });
       if (result.ok) {
         setSaved(result.configs);
         setSavedPromotions(result.promotions);
+        setSavedAlternate(result.alternate);
         // Shows the text as it was stored, unless it was edited again meanwhile.
         setPromotions((current) => (current === promotions ? result.promotions : current));
         setMessage({ error: false, text: "Saved. The TVs update within 20 seconds." });
@@ -229,7 +253,10 @@ export default function TvMenuManager({
               <button
                 key={kind}
                 type="button"
-                onClick={() => setDialog(kind)}
+                onClick={() => {
+                  setDialogOpenedAt(Date.now());
+                  setDialog(kind);
+                }}
                 aria-label={label}
                 title={label}
                 className="flex min-h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-neutral-300 bg-white text-neutral-800"
@@ -300,6 +327,11 @@ export default function TvMenuManager({
             />
           ) : tab === "Promotions" ? (
             <TvPromotionsPanel
+              alternate={alternate}
+              onAlternate={(next) => {
+                setAlternate(next);
+                setMessage(null);
+              }}
               categories={categories}
               configs={drafts}
               editingId={editingId}
@@ -348,6 +380,7 @@ export default function TvMenuManager({
           onClick={() => {
             setDrafts(saved);
             setPromotions(savedPromotions);
+            setAlternate(savedAlternate);
             setMessage(null);
           }}
           className="min-h-11 rounded-lg border border-neutral-300 px-4 text-sm font-semibold text-neutral-800 disabled:opacity-40"
@@ -369,7 +402,7 @@ export default function TvMenuManager({
           {editedView ? (
             <TvPromotionStage promotion={editedView} logoSrc={logoSrc} />
           ) : (
-            <TvPlayer {...stage} promotions={slides[screen]} />
+            <TvPlayer {...stage} promotions={slides[screen]} turns={turns[screen]} />
           )}
         </TvPreviewDialog>
       ) : null}
@@ -384,6 +417,7 @@ export default function TvMenuManager({
               config: drafts[entry.id],
               fontClassName,
               promotions: slides[entry.id],
+              turns: turns[entry.id],
             },
           }))}
           onClose={() => setDialog(null)}

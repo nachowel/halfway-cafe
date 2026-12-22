@@ -5,8 +5,9 @@ import {
   type QrMenuProduct,
 } from "../qr-menu-data.ts";
 import { lineCount } from "./tv-board.ts";
-import { TV_SLIDE_SECONDS, type TvScreenId } from "./tv-config.ts";
+import { TV_SLIDE_SECONDS, type TvConfigs, type TvScreenId } from "./tv-config.ts";
 import { normalizeTvImage, type TvImage, type TvPhotos } from "./tv-media.ts";
+import type { TvTurns } from "./tv-show.ts";
 
 /*
  * Full-screen promotions for TV 2 and TV 3. One list serves both TVs. It never
@@ -145,13 +146,68 @@ export function normalizeTvPromotions(value: unknown): TvPromotion[] {
   return promotions.slice(0, MAX_PROMOTIONS);
 }
 
-export function parseTvPromotions(value: string | null | undefined): TvPromotion[] {
-  if (!value) return [];
+export interface TvPromotionSettings {
+  /** TV 2 and TV 3 take turns, so one of them always shows the menu. */
+  alternate: boolean;
+  promotions: TvPromotion[];
+}
+
+export function normalizeTvPromotionSettings(value: unknown): TvPromotionSettings {
+  const input = (value ?? {}) as Record<string, unknown>;
+  return {
+    alternate: input.alternate === true,
+    promotions: normalizeTvPromotions(input.promotions),
+  };
+}
+
+export function parseTvPromotionSettings(value: string | null | undefined): TvPromotionSettings {
   try {
-    return normalizeTvPromotions(JSON.parse(value));
+    return normalizeTvPromotionSettings(value ? JSON.parse(value) : null);
   } catch {
-    return [];
+    return normalizeTvPromotionSettings(null);
   }
+}
+
+/** Both TVs show the menu at least this long between turns, more than their clocks differ. */
+const TURN_GAP_SECONDS = 6;
+/** Both TVs have read a save by then, even after one failed request. */
+export const TV_TURNS_DELAY_MS = 45_000;
+
+/** Alternation only applies while both TVs mix the menu with promotions. */
+export function canAlternate(configs: TvConfigs) {
+  return TV_PROMOTION_SCREENS.every((screen) => configs[screen].displayMode === "both");
+}
+
+/**
+ * When `screen` may show promotions, or null when it does not take turns. Each
+ * TV works this out alone, so it may only depend on what was saved: not on
+ * which promotions are due, or which images load.
+ */
+export function getTvTurns(
+  screen: TvScreenId,
+  { alternate, promotions }: TvPromotionSettings,
+  configs: TvConfigs,
+  startsAt: number,
+): TvTurns | null {
+  const position = TV_PROMOTION_SCREENS.findIndex((entry) => entry === screen);
+  if (!alternate || position === -1 || !canAlternate(configs)) return null;
+  const from = cafeTime(startsAt);
+  const turnSeconds = Math.max(
+    TV_SLIDE_SECONDS.min,
+    ...promotions
+      .filter(
+        ({ active, screens, endsAt }) =>
+          active && screens.length > 0 && (endsAt === null || endsAt > from),
+      )
+      .map(({ seconds }) => seconds),
+  );
+  const menuSeconds = Math.max(...TV_PROMOTION_SCREENS.map((id) => configs[id].menuSeconds));
+  const cycleSeconds = Math.max(turnSeconds + menuSeconds, 2 * (turnSeconds + TURN_GAP_SECONDS));
+  return {
+    startsAt: startsAt + (position * cycleSeconds * 1000) / TV_PROMOTION_SCREENS.length,
+    cycleSeconds,
+    turnSeconds,
+  };
 }
 
 const CAFE_CLOCK = new Intl.DateTimeFormat("en-GB", {

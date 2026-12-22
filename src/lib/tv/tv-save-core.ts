@@ -1,14 +1,13 @@
 import { hasHalfwayAdminClaim, type AuthClaimSubject } from "../admin-auth-core.ts";
 import {
   TV_PROMOTIONS_KEY,
-  normalizeTvPromotions,
-  type TvPromotion,
+  normalizeTvPromotionSettings,
+  type TvPromotionSettings,
 } from "./tv-promotions.ts";
 import { TV_SCREEN_IDS, normalizeTvConfig, tvConfigKey, type TvConfigs } from "./tv-config.ts";
 
-export interface TvSettings {
+export interface TvSettings extends TvPromotionSettings {
   configs: TvConfigs;
-  promotions: TvPromotion[];
 }
 
 export type TvSaveResult = ({ ok: true } & TvSettings) | { ok: false; error: string };
@@ -58,7 +57,7 @@ export async function saveTvSettingsCore({
     const configs = Object.fromEntries(
       TV_SCREEN_IDS.map((screen) => [screen, normalizeTvConfig(screens[screen], screen)]),
     ) as TvConfigs;
-    const promotions = normalizeTvPromotions(input.promotions);
+    const promotionSettings = normalizeTvPromotionSettings(input);
     const updated_at = now().toISOString();
     const rows = [
       ...TV_SCREEN_IDS.map((screen) => ({
@@ -66,9 +65,9 @@ export async function saveTvSettingsCore({
         value: JSON.stringify(configs[screen]),
         updated_at,
       })),
-      { key: TV_PROMOTIONS_KEY, value: JSON.stringify(promotions), updated_at },
+      { key: TV_PROMOTIONS_KEY, value: JSON.stringify(promotionSettings), updated_at },
     ];
-    if ((await write(rows)) === rows.length) return { ok: true, configs, promotions };
+    if ((await write(rows)) === rows.length) return { ok: true, configs, ...promotionSettings };
   } catch {
     // Reported below without exposing database details.
   }

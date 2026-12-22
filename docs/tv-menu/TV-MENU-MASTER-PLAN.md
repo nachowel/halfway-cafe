@@ -9,7 +9,7 @@ Son güncelleme: 22 Aralık 2026
 | TV-03 Üç ekranlı sabit menü ve yönetim paneli | Tasarım yönü onaylandı |
 | TV-04 Hareketli görseller ve son tasarım | Yerelde hazır |
 | TV-04B Admin kontrolleri ve gerçek Cloudinary denemesi | Admin kontrolleri yerelde hazır. Deneme onaylandı, ancak yapılamadı: `.env.local` içindeki Cloudinary anahtarları boş |
-| TV-05 Reklam ve slayt sistemi | Yerelde hazır, onay bekliyor |
+| TV-05 Reklam ve slayt sistemi | İşlevsel kapsamı onaylandı. Dönüşümlü reklam eklendi, yerelde hazır. Yeni özellik geliştirme durduruldu |
 | TV-06 Gerçek cihaz ve yayına hazırlık | Başlamadı |
 
 Bölüm 1–4, TV-01 sırasındaki durumu anlatır. Aşağıdaki kesin gereksinimlerle çelişen her ifadede bu gereksinimler geçerlidir.
@@ -20,7 +20,7 @@ Bölüm 1–4, TV-01 sırasındaki durumu anlatır. Aşağıdaki kesin gereksini
 
 - **Üç yatay televizyon vardır:** TV 1 85 inç, TV 2 ve TV 3 43 inç. Üçü birlikte bütün aktif ürünleri aynı anda ve sürekli gösterir.
 - Her TV **sabit bir dijital menü panosudur**. Kategoriler, ürün adları, açıklamalar, fiyatların yeri ve kolonlar yerinde kalır. Menü hiçbir TV'de sayfa değiştirmez veya kaymaz.
-- **Reklam yalnızca TV 2 ve TV 3'te gösterilebilir** (TV-05). TV 1 her zaman menüyü gösterir, bu nedenle menü üç ekrandan birden kalkamaz.
+- **Reklam yalnızca TV 2 ve TV 3'te gösterilebilir** (TV-05). TV 1 her zaman menüyü gösterir, bu nedenle menü üç ekrandan birden kalkamaz. İstenirse TV 2 ve TV 3 reklamı sırayla gösterir (Alternate Promotions).
 - **Önce içerik gelir.** Ekranın yaklaşık %85–90'ı menü bilgisine ayrılır. Büyük dekoratif görsel, büyük logo ve gereksiz boşluk yoktur. Zemin koyu, kontrast yüksek, fiyatlar belirgin ve hizalıdır.
 - Hareket eden tek şey küçük yemek fotoğrafı alanlarıdır. GIF ve Animated WebP daha sonra bu alanlara eklenir. Hareket metni, fiyatı ve yerleşimi etkilemez.
 - **TV tasarımlarında QR kod yoktur.**
@@ -285,11 +285,19 @@ Cami TV App ile aynı yöntem kullanılır.
 
 **Gösterim modları.** TV 2 ve TV 3 birbirinden bağımsız olarak Menu only, Menu + slideshow veya Slideshow only modunda çalışır. Dönüşümlü modda sıra şudur: menü, reklam, menü, sonraki reklam. Menü süresi TV'ye, reklam süresi her reklama özeldir. TV 1'e başka bir mod gönderilse bile sunucu onu "menu" olarak kaydeder.
 
+**Alternate Promotions.** Seçenek açıkken ve iki TV de Menu + slideshow modundayken TV 2 ve TV 3 sırayla reklam gösterir; biri reklamdayken diğeri menüdedir. Kapalıyken veya TV'lerden biri başka moddayken her TV kendi tercihine göre bağımsız çalışır. Seçenek hiçbir modu değiştirmez.
+
+- **Birbirine bağlanmazlar:** her TV, kayıtlı ayarlardan aynı planı çıkarır ve sunucu saatine göre kendi sırasını bilir. Saati kesinleşene kadar menüde kalır.
+- **Tur süresi:** en uzun reklam + iki menü süresinin uzunu; en az 2 × (en uzun reklam + 6 saniye). Uzun reklamlarda menü bu yüzden seçilen süreden daha uzun kalabilir. İki sıra arasındaki en az 6 saniyede iki TV de menüdedir, bu pay saat farklarını karşılar.
+- **Geç yüklenen görsel** kendi sırasını kısaltır veya atlatır, diğer TV'nin sırasına taşmaz.
+- **Kaydettikten sonra** dönüşüm 45 saniye sonra başlar, böylece iki TV de yeni ayarı almış olur.
+- **Sınır:** kayıt sırasında interneti kesik olan TV, bağlantı dönene kadar eski planla çalışır. Bu sürede iki reklam aynı anda görünebilir.
+
 **Cami TV App'ten alınan mantık:** tek zamanlayıcılı ve saati dışarıdan verilen denetleyici, değişmeyen bölümün süresini koruyan güncelleme, altta hep bağlı kalan ana ekran. Halfway'de farklı olarak ekrandaki içerik, sonraki görsel tamamen yüklenene kadar kalır. Kod kopyalanmadı, Cami projesinde değişiklik yapılmadı.
 
 **Menü her zaman yedektir.** Gösterilecek reklam yoksa, görseli açılmıyorsa veya bir reklam kapatılırsa ekranda menü olur. Bir reklamın görseli açılmazsa sıradaki reklama geçilir.
 
-**Reklam kaydı** (`site_settings` içinde `tv_promotions`, en fazla 50 reklam): şablon, isteğe bağlı menü ürünü, başlık, alt başlık, açıklama, fiyat, görsel, TV 2 ve/veya TV 3, süre (5–300 saniye), başlangıç, bitiş, aktif/pasif. Sıra listedeki sıradır.
+**Reklam kaydı** (`site_settings` içinde `tv_promotions`: `{ alternate, promotions }`, en fazla 50 reklam): şablon, isteğe bağlı menü ürünü, başlık, alt başlık, açıklama, fiyat, görsel, TV 2 ve/veya TV 3, süre (5–300 saniye), başlangıç, bitiş, aktif/pasif. Sıra listedeki sıradır.
 
 - **Fiyat:** menü ürünü seçilen reklamda fiyat her zaman canlı menüden gelir ve kayda yazılmaz. Birden fazla fiyatı olan üründe "From £2.20" gösterilir. Elle fiyat yalnızca ürün seçilmeyen, serbest metinli reklamda girilebilir.
 - **Menüden kalkan ürünün** reklamı kendiliğinden durur, panel nedenini yazar.
@@ -375,7 +383,7 @@ Her faz sonunda durulur ve onay beklenir. Push ve deployment yapılmaz.
 
 ### TV-05: Reklam ve slayt sistemi
 - TV 2 ve TV 3 için üç gösterim modu, reklam yönetimi, dört şablon, zamanlama, canlı önizleme (bölüm 5.9).
-- **Kabul:** TV 1 menüden ayrılmaz, TV 2 ve TV 3 bağımsız çalışır, geçişlerde boş veya yarım görsel görünmez, menü yazıları yerinden oynamaz, menü ürününün fiyatı canlı menüden gelir.
+- **Kabul:** TV 1 menüden ayrılmaz, TV 2 ve TV 3 bağımsız çalışır, geçişlerde boş veya yarım görsel görünmez, menü yazıları yerinden oynamaz, menü ürününün fiyatı canlı menüden gelir. Alternate Promotions açıkken TV 2 ve TV 3 aynı anda reklam göstermez.
 
 ### TV-06: Gerçek cihaz ve yayına hazırlık
 - Üç gerçek TV'de, müşterinin durduğu yerden okunabilirlik, bellek ve uzun süreli çalışma kontrolü.
@@ -467,6 +475,14 @@ TV-04 kontrolleri, kafenin kendi fotoğraflarından yapılan deneme animasyonlar
 | Yönetim | Oluşturma, düzenleme, kaldırma, sıralama, kapatma ve yükleme çalışıyor. Kaydetmeden önce TV'ler değişmedi |
 | 390 px telefon | Listede ve düzenlemede yana kayma yok |
 | TV-04 ve TV-04B kontrolleri | Yeniden geçti |
+
+| Alternate Promotions kontrolü | Sonuç |
+|---|---|
+| Üç TV birlikte, 58 saniye | TV 2 ve TV 3 sırayla reklam gösterdi, hiç çakışmadı. TV 3'ün saati bir saat ileriydi |
+| TV 1 | Menüde kaldı |
+| Slideshow only seçili TV | Tercihi değişmedi, dönüşüm uygulanmadı |
+| Seçenek kapalı | TV'ler yine kendi menü süreleriyle bağımsız çalıştı |
+| Yönetim | Kaydediliyor, yeniden açılışta korunuyor, 390 px telefonda yana kayma yok |
 
 ### Duvardaki menü ile veritabanı arasındaki farklar
 

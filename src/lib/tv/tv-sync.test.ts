@@ -21,6 +21,7 @@ function state(name = "Drinks", version = "v1"): TvState {
     categories: [{ id: "1", name, slug: "drinks", sortOrder: 0, products: [] }],
     photos: { products: {}, media: {} },
     promotions: [],
+    turns: null,
   };
 }
 

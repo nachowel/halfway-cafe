@@ -13,23 +13,28 @@ import { TV_PROMOTION_IMAGE_WIDTH } from "./tv-media-core";
 import { getTvMediaUrls, getTvPhotos } from "./tv-photos.server";
 import {
   TV_PROMOTIONS_KEY,
+  TV_TURNS_DELAY_MS,
   getScreenPromotions,
-  parseTvPromotions,
-  type TvPromotion,
+  getTvTurns,
+  parseTvPromotionSettings,
+  type TvPromotionSettings,
 } from "./tv-promotions";
 import type { TvState } from "./tv-sync";
 
-async function loadTvSettings(): Promise<{ configs: TvConfigs; promotions: TvPromotion[] }> {
+async function loadTvSettings(): Promise<
+  TvPromotionSettings & { configs: TvConfigs; savedAt: number }
+> {
   const supabase = createLivePublicServerClient();
   if (!supabase) throw new Error("Supabase public environment is not configured.");
 
   const { data, error } = await supabase
     .from("site_settings")
-    .select("key, value")
+    .select("key, value, updated_at")
     .in("key", [...TV_SCREEN_IDS.map(tvConfigKey), TV_PROMOTIONS_KEY]);
 
   // A failed read must not look like "no settings saved" and reset the screen.
   if (error) throw error;
+  const savedAt = Date.parse(data.find((row) => row.key === TV_PROMOTIONS_KEY)?.updated_at ?? "");
   const valueOf = (key: string) => data.find((row) => row.key === key)?.value;
   return {
     configs: Object.fromEntries(
@@ -38,14 +43,15 @@ async function loadTvSettings(): Promise<{ configs: TvConfigs; promotions: TvPro
         parseTvConfig(valueOf(tvConfigKey(screen)), screen),
       ]),
     ) as TvConfigs,
-    promotions: parseTvPromotions(valueOf(TV_PROMOTIONS_KEY)),
+    ...parseTvPromotionSettings(valueOf(TV_PROMOTIONS_KEY)),
+    savedAt: Number.isFinite(savedAt) ? savedAt : 0,
   };
 }
 
 /** Everything the admin needs; null when the menu or settings cannot be verified. */
 export async function getTvAdminState() {
   try {
-    const [menu, { configs, promotions }, products] = await Promise.all([
+    const [menu, { configs, alternate, promotions, savedAt }, products] = await Promise.all([
       getQrMenuData(),
       loadTvSettings(),
       getTvPhotos(),
@@ -54,7 +60,9 @@ export async function getTvAdminState() {
     return {
       categories: menu.categories,
       configs,
+      alternate,
       promotions,
+      savedAt,
       photos: {
         products: products.small,
         media: getTvMediaUrls(TV_SCREEN_IDS.flatMap((screen) => configs[screen].media)),
@@ -98,6 +106,7 @@ export async function getTvState(screen: TvScreenId): Promise<TvState | null> {
             state.promotionPhotos,
             config.animate,
           ),
+    turns: getTvTurns(screen, state, state.configs, state.savedAt + TV_TURNS_DELAY_MS),
     photos: {
       products: only(
         state.photos.products,

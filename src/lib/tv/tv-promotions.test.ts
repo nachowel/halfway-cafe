@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import type { QrMenuCategory, QrMenuProduct } from "../qr-menu-data.ts";
+import { TV_SCREEN_IDS, defaultTvConfig, type TvConfig, type TvConfigs } from "./tv-config.ts";
 import {
   TV_PROMOTION_LIMITS,
   TV_PROMOTION_TEXT,
@@ -11,9 +12,10 @@ import {
   getPromotionStatus,
   getPromotionTitleSize,
   getScreenPromotions,
+  getTvTurns,
   isPromotionDue,
   normalizeTvPromotions,
-  parseTvPromotions,
+  parseTvPromotionSettings,
   type TvPromotion,
 } from "./tv-promotions.ts";
 
@@ -115,8 +117,11 @@ test("the admin sees why a promotion is not showing", () => {
 
 test("saved promotions are kept and unsafe values are corrected", () => {
   const good = promotion({ title: "Soup", price: 4.5, image: IMAGE, startsAt: "2026-12-24T09:00" });
-  assert.deepEqual(parseTvPromotions(JSON.stringify([good])), [good]);
-  for (const value of [null, "", "{broken", "{}"]) assert.deepEqual(parseTvPromotions(value), []);
+  const settings = { alternate: true, promotions: [good] };
+  assert.deepEqual(parseTvPromotionSettings(JSON.stringify(settings)), settings);
+  for (const value of [null, "", "{broken", "{}", "null", "[]"]) {
+    assert.deepEqual(parseTvPromotionSettings(value), { alternate: false, promotions: [] });
+  }
 
   const [fixed, ...others] = normalizeTvPromotions([
     {
@@ -141,6 +146,54 @@ test("saved promotions are kept and unsafe values are corrected", () => {
     { ...fixed, title: "" },
     { ...promotion({ id: "x", active: false, screens: ["3"], seconds: 5 }) },
   );
+});
+
+function configs(change: Partial<Record<"2" | "3", Partial<TvConfig>>> = {}) {
+  return Object.fromEntries(
+    TV_SCREEN_IDS.map((id) => [
+      id,
+      {
+        ...defaultTvConfig(id),
+        ...(id === "1" ? {} : { displayMode: "both", ...change[id] }),
+      },
+    ]),
+  ) as TvConfigs;
+}
+
+test("alternation needs the option and both TVs on menu and slideshow", () => {
+  const on = { alternate: true, promotions: [promotion()] };
+  assert.ok(getTvTurns("2", on, configs(), 0));
+  assert.equal(getTvTurns("1", on, configs(), 0), null);
+  assert.equal(getTvTurns("2", { ...on, alternate: false }, configs(), 0), null);
+  for (const displayMode of ["menu", "slideshow"] as const) {
+    for (const screen of ["2", "3"] as const) {
+      assert.equal(getTvTurns(screen, on, configs({ "3": { displayMode } }), 0), null);
+    }
+  }
+});
+
+test("the turns of TV 2 and TV 3 never touch and keep the chosen menu time", () => {
+  for (const menus of [[60, 60], [10, 10], [10, 90], [900, 15]]) {
+    for (const seconds of [5, 30, 300]) {
+      const on = {
+        alternate: true,
+        promotions: [
+          promotion({ seconds }),
+          promotion({ id: "p2", seconds: 5, screens: ["3"] }),
+          promotion({ id: "off", seconds: 300, active: false }),
+          promotion({ id: "over", seconds: 300, endsAt: "1969-01-01T00:00" }),
+        ],
+      };
+      const all = configs({ "2": { menuSeconds: menus[0] }, "3": { menuSeconds: menus[1] } });
+      const [two, three] = (["2", "3"] as const).map((id) => getTvTurns(id, on, all, 0)!);
+      assert.equal(two.turnSeconds, seconds);
+      assert.equal(two.cycleSeconds, three.cycleSeconds);
+      const gap = three.startsAt / 1000 - seconds;
+      const gapBack = two.cycleSeconds - three.startsAt / 1000 - seconds;
+      assert.ok(gap >= 6 && gapBack >= 6);
+      assert.ok(two.cycleSeconds - seconds >= Math.max(...menus));
+    }
+  }
 });
 
 test("a title is as large as it can be without splitting a word", () => {
