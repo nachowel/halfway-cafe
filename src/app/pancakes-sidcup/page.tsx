@@ -22,15 +22,21 @@ export const metadata: Metadata = {
 const pancakesAndEggsItems = [
   {
     emoji: "🥞",
-    title: "Pancake Breakfast 1",
+    title: "Canadian Pancake Breakfast",
     description:
-      "Pancake with scrambled eggs, bacon and sausage. A proper plate to start the day.",
+      "Two pancakes with maple syrup, 2 scrambled eggs and 3 bacon.",
   },
   {
     emoji: "🥞",
-    title: "Pancake Breakfast 2",
+    title: "New York Pancake Breakfast",
     description:
-      "Pancake with two poached eggs, bacon, sausage and hash brown. The bigger option for bigger appetites.",
+      "Two pancakes with maple syrup, 2 fried eggs, 2 bacon and 2 hash browns.",
+  },
+  {
+    emoji: "🥞",
+    title: "American Pancake Breakfast",
+    description:
+      "Two pancakes with maple syrup, 2 fried eggs, 2 bacon, 2 sausages and 2 hash browns.",
   },
   {
     emoji: "🍳",

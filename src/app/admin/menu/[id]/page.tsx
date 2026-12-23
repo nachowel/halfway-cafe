@@ -43,6 +43,7 @@ export default function EditMenuItemPage() {
           active: data.active ?? true,
           featured: data.featured ?? false,
           dietary: data.dietary ?? [],
+          sort_order: String(data.sort_order ?? ""),
         });
       } catch {
         setNotFound(true);

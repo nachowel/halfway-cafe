@@ -13,6 +13,7 @@ import {
   type AdminImageIntent,
   type AdminMenuImagePreview,
 } from "@/lib/admin-menu-image-core";
+import { nextMenuItemOrder, readMenuItemOrder } from "@/lib/menu-item-order";
 import { createClientComponentClient } from "@/lib/supabase";
 
 interface FormData {
@@ -28,6 +29,7 @@ interface FormData {
   active: boolean;
   featured: boolean;
   dietary: string[];
+  sort_order: string;
 }
 
 interface MenuItemFormProps {
@@ -80,7 +82,20 @@ const defaultForm: FormData = {
   active: true,
   featured: false,
   dietary: [],
+  sort_order: "",
 };
+
+/** The order that puts a product at the end of a category, hidden products included. */
+async function loadNextOrder(category: string) {
+  const { data, error } = await createClientComponentClient()
+    .from("menu_items")
+    .select("sort_order")
+    .eq("category", category)
+    .order("sort_order", { ascending: false, nullsFirst: false })
+    .limit(1);
+  if (error) throw error;
+  return nextMenuItemOrder(data[0]?.sort_order);
+}
 
 export default function MenuItemForm({ itemId, initial }: MenuItemFormProps) {
   const router = useRouter();
@@ -101,6 +116,7 @@ export default function MenuItemForm({ itemId, initial }: MenuItemFormProps) {
   const [success, setSuccess] = useState("");
   const [categoryOptions, setCategoryOptions] = useState<CategoryOption[]>(fallbackCategories);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [nextOrder, setNextOrder] = useState<number | null>(null);
 
   // Fetch categories from Supabase
   useEffect(() => {
@@ -127,6 +143,23 @@ export default function MenuItemForm({ itemId, initial }: MenuItemFormProps) {
     }
     loadCategories();
   }, []);
+
+  // Shows where a new product will go; saving looks the number up again.
+  useEffect(() => {
+    if (isEdit) return;
+    let cancelled = false;
+    setNextOrder(null);
+    loadNextOrder(form.category)
+      .then((order) => {
+        if (!cancelled) setNextOrder(order);
+      })
+      .catch(() => {
+        // The hint below the field still explains what an empty field does.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [form.category, isEdit]);
 
   useEffect(() => {
     const source = imageIntent.kind === "remove" ? "" : form.image_url.trim();
@@ -201,6 +234,13 @@ export default function MenuItemForm({ itemId, initial }: MenuItemFormProps) {
     if (!form.price || isNaN(parsedPrice) || parsedPrice <= 0) return setError("Price must be a valid number greater than 0.");
     if (!form.category.trim()) return setError("Category is required.");
     if (!form.available.trim()) return setError("Availability is required.");
+    const orderChange = readMenuItemOrder(
+      form.sort_order,
+      isEdit ? initial?.sort_order ?? "" : null,
+    );
+    if (orderChange.kind === "invalid") {
+      return setError("Order must be a whole number, 0 or higher.");
+    }
     if (
       imageIntent.kind === "replace" &&
       imageIntent.reference.trim().startsWith("cloudinary/") &&
@@ -226,6 +266,11 @@ export default function MenuItemForm({ itemId, initial }: MenuItemFormProps) {
         featured: Boolean(form.featured),
         dietary: Array.isArray(form.dietary) ? form.dietary : [],
       };
+      // An unchanged order is left out, so an edit cannot move the product.
+      if (orderChange.kind === "set") basePayload.sort_order = orderChange.order;
+      if (orderChange.kind === "last") {
+        basePayload.sort_order = await loadNextOrder(form.category.trim());
+      }
       const normalizedImageIntent: AdminImageIntent =
         imageIntent.kind === "replace"
           ? { kind: "replace", reference: imageIntent.reference.trim() }
@@ -368,6 +413,28 @@ export default function MenuItemForm({ itemId, initial }: MenuItemFormProps) {
               )}
             </select>
           </div>
+        </div>
+
+        {/* Order within the category */}
+        <div>
+          <label htmlFor="sort_order" className={labelClass}>Order</label>
+          <input
+            id="sort_order"
+            type="number"
+            step="1"
+            min="0"
+            value={form.sort_order}
+            onChange={(e) => set("sort_order", e.target.value)}
+            aria-describedby="sort_order_hint"
+            className={inputClass}
+            placeholder={nextOrder === null ? "" : String(nextOrder)}
+          />
+          <p id="sort_order_hint" className="mt-1.5 text-xs text-neutral-500">
+            Lower numbers come first in the category.{" "}
+            {isEdit
+              ? "The order stays the same unless you change it."
+              : "Leave empty to add the item at the end."}
+          </p>
         </div>
 
         <div className="grid gap-5 sm:grid-cols-3">
