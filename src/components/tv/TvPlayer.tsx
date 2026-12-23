@@ -2,8 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 
+import type { TvCanvaView } from "@/lib/tv/tv-canva";
 import { cafeTime, isPromotionDue, type TvPromotionView } from "@/lib/tv/tv-promotions";
 import { createTvShow, type TvTurns } from "@/lib/tv/tv-show";
+import { getTvTheme } from "@/lib/tv/tv-theme";
+import TvCanva from "./TvCanva";
 import styles from "./TvPlayer.module.css";
 import TvPromotionStage from "./TvPromotionStage";
 import TvStage from "./TvStage";
@@ -27,11 +30,14 @@ type Show = ReturnType<typeof createTvShow>;
  * a promotion cannot be shown.
  */
 export default function TvPlayer({
+  canva = null,
   clockOffset = 0,
   promotions,
   turns = null,
   ...stage
 }: ComponentProps<typeof TvStage> & {
+  /** Finished picture shown instead of the menu, which stays underneath. */
+  canva?: TvCanvaView | null;
   /** Correct time minus this device's time, in milliseconds. */
   clockOffset?: number;
   promotions: TvPromotionView[];
@@ -39,6 +45,7 @@ export default function TvPlayer({
   turns?: TvTurns | null;
 }) {
   const [layers, setLayers] = useState<Layer[]>([]);
+  const [canvaShown, setCanvaShown] = useState(false);
   const [now, setNow] = useState<string | null>(null);
   const waiting = useRef(new Map<string, (ready: boolean) => void>());
   const show = useRef<Show | null>(null);
@@ -118,11 +125,22 @@ export default function TvPlayer({
   }, [displayMode, menuSeconds, due, turns, clockOffset]);
 
   const covered = layers.some((layer) => layer.phase === "in");
+  const pictured = canva !== null && canvaShown;
   return (
-    <div className={styles.player} data-tv-showing={covered ? "promotion" : "menu"}>
-      <div className={styles.menu} data-covered={covered}>
+    <div
+      className={styles.player}
+      data-tv-showing={covered ? "promotion" : pictured ? "canva" : "menu"}
+    >
+      <div className={styles.menu} data-covered={covered || pictured}>
         <TvStage {...stage} />
       </div>
+      {canva ? (
+        <TvCanva
+          background={getTvTheme(stage.config).background}
+          onShown={setCanvaShown}
+          view={canva}
+        />
+      ) : null}
       {layers.map(({ id, key, phase }) => {
         const promotion = promotions.find((entry) => entry.id === id);
         return promotion ? (

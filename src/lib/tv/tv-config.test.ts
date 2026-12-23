@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 
 import {
   TV_SCREEN_IDS,
+  TV_SPIN_SECONDS,
+  TV_STRENGTH,
   applyOrder,
   defaultTvConfig,
   isTvScreenId,
@@ -93,6 +95,7 @@ test("the recommended design keeps the products, images and display mode of that
         animated: true,
         label: "",
         target: "item:tea",
+        shape: "cutout",
       } as const,
     ],
   };
@@ -116,6 +119,47 @@ test("settings survive being stored and read back", () => {
   assert.deepEqual(parseTvConfig(JSON.stringify(config), "2"), config);
 });
 
+test("background and turning plates are limited, and an own background survives a reset", () => {
+  const backdrop = {
+    publicId: "halfway-cafe/tv/canva",
+    version: 3,
+    format: "jpg",
+    animated: false,
+    label: "canva.jpg",
+  };
+  const config = normalizeTvConfig(
+    {
+      spin: false,
+      spinSeconds: 1,
+      spinDirection: "up",
+      smoke: false,
+      smokeSpeed: "fast",
+      smokeStrength: 900,
+      backdrop,
+      backdropStrength: -4,
+    },
+    "1",
+  );
+  assert.equal(config.spin, false);
+  assert.equal(config.spinSeconds, TV_SPIN_SECONDS.min);
+  assert.equal(config.spinDirection, "right");
+  assert.equal(config.smoke, false);
+  assert.equal(config.smokeSpeed, "fast");
+  assert.equal(config.smokeStrength, TV_STRENGTH.max);
+  assert.equal(config.backdropStrength, TV_STRENGTH.min);
+  assert.deepEqual(config.backdrop, backdrop);
+  assert.deepEqual(resetTvDesign(config, "1"), { ...defaultTvConfig("1"), backdrop });
+
+  const outside = { ...backdrop, publicId: "other/file" };
+  assert.equal(normalizeTvConfig({ backdrop: outside }, "1").backdrop, null);
+});
+
+test("a TV saved before the petrol design moves to it, a later choice stays", () => {
+  assert.equal(normalizeTvConfig({ template: "charcoal" }, "1").template, "petrol");
+  assert.equal(normalizeTvConfig({ template: "green" }, "1").template, "green");
+  assert.equal(normalizeTvConfig({ template: "charcoal", smoke: true }, "1").template, "charcoal");
+});
+
 test("ordering puts listed entries first and moves stop at the ends", () => {
   const letters = (order: string[]) => applyOrder(["a", "b", "c", "d"], (key) => key, order);
   assert.deepEqual(letters(["c", "gone", "a"]), ["c", "a", "b", "d"]);
@@ -129,7 +173,7 @@ test("ordering puts listed entries first and moves stop at the ends", () => {
 
 test("a category takes its images and hidden products to its new TV", () => {
   const media = (publicId: string, target: string) =>
-    ({ publicId, version: 1, format: "gif", animated: true, label: "", target }) as const;
+    ({ publicId, version: 1, format: "gif", animated: true, label: "", target, shape: "photo" }) as const;
   const configs = {
     "1": defaultTvConfig("1"),
     "2": { ...defaultTvConfig("2"), media: [media("burger", "item:plain-burger")] },
@@ -157,4 +201,27 @@ test("a category takes its images and hidden products to its new TV", () => {
   assert.deepEqual(off["3"].categorySlugs, ["panini", "kids-menu"]);
   const back = moveTvCategory(off, "drinks", ["tea", "cola"], "3");
   assert.deepEqual(ids(back["3"].media).sort(), ["cup", "hot", "panini"]);
+});
+
+test("only TV 1 can show a Canva picture, and a reset keeps it", () => {
+  const canvaImage = {
+    publicId: "halfway-cafe/tv/menu",
+    version: 2,
+    format: "png",
+    animated: false,
+    label: "menu.png",
+  };
+  const input = { boardMode: "canva", canvaImage, canvaSpinSeconds: 60 };
+  assert.deepEqual(normalizeTvConfig(input, "1"), { ...defaultTvConfig("1"), ...input });
+  assert.deepEqual(resetTvDesign(normalizeTvConfig(input, "1"), "1"), {
+    ...defaultTvConfig("1"),
+    ...input,
+  });
+  assert.equal(normalizeTvConfig(input, "2").boardMode, "live");
+  assert.equal(normalizeTvConfig(input, "3").canvaImage, null);
+
+  const broken = normalizeTvConfig({ boardMode: "pdf", canvaSpinSeconds: 5 }, "1");
+  assert.equal(broken.boardMode, "live");
+  assert.equal(broken.canvaSpinSeconds, 120);
+  assert.equal(normalizeTvConfig({ canvaSpinSeconds: 0 }, "1").canvaSpinSeconds, 0);
 });

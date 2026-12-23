@@ -6,7 +6,8 @@ export const TV_MEDIA_FORMATS = ["gif", "webp", "jpg", "png"] as const;
 export type TvMediaFormat = (typeof TV_MEDIA_FORMATS)[number];
 
 export const TV_MEDIA_MAX_BYTES = 10 * 1024 * 1024;
-const MAX_MEDIA = 60;
+/** Room for one image per product, and a few per category. */
+const MAX_MEDIA = 150;
 const PUBLIC_ID = /^halfway-cafe\/tv\/[a-z0-9][a-z0-9-]{0,120}$/;
 const TARGET = /^(category|item):[A-Za-z0-9_-]{1,100}$/;
 
@@ -19,7 +20,22 @@ export interface TvImage {
   label: string;
 }
 
+/**
+ * "photo" fills a rounded frame. "cutout" has a transparent background and no
+ * frame. "plate" is a cutout of a round plate seen from above, which may turn.
+ */
+export const TV_PHOTO_SHAPES = ["photo", "cutout", "plate"] as const;
+export type TvPhotoShape = (typeof TV_PHOTO_SHAPES)[number];
+
+export interface TvPhoto {
+  src: string;
+  shape: TvPhotoShape;
+  /** A photo the cafe took of its own dish. */
+  own?: boolean;
+}
+
 export interface TvMedia extends TvImage {
+  shape: TvPhotoShape;
   /** "category:<slug>" for the photo beside a heading, "item:<id>" for a product. */
   target: string;
 }
@@ -30,11 +46,23 @@ export interface TvMediaUrl {
   still: string;
 }
 
+/** A finished menu picture, and the plates cut out of it. */
+export interface TvCanvaUrls {
+  image: string;
+  plates: string[];
+}
+
 export interface TvPhotos {
   /** Website photo per product id. */
   products: Record<string, string>;
   /** Uploaded images per public ID. */
   media: Record<string, TvMediaUrl>;
+  /** Website photos without their background, per product id. */
+  cutouts?: Record<string, TvPhoto>;
+  /** Uploaded background images per public ID, for the whole screen. */
+  backdrops?: Record<string, string>;
+  /** Finished menu pictures per public ID. */
+  canva?: Record<string, TvCanvaUrls>;
 }
 
 export const categoryTarget = (slug: string) => `category:${slug}`;
@@ -82,7 +110,8 @@ export function normalizeTvMedia(value: unknown): TvMedia[] {
     ) {
       continue;
     }
-    media.push({ ...image, target });
+    const shape = TV_PHOTO_SHAPES.find((option) => option === entry.shape) ?? "photo";
+    media.push({ ...image, target, shape });
   }
   return media.slice(0, MAX_MEDIA);
 }
@@ -121,6 +150,12 @@ function isAnimatedGif(bytes: Uint8Array) {
     at += 1;
   }
   return false;
+}
+
+/** Whether a PNG or WebP file can have a transparent background. */
+export function hasTransparency(bytes: Uint8Array) {
+  if (ascii(bytes, 1, 4) === "PNG") return bytes[25] === 4 || bytes[25] === 6;
+  return ascii(bytes, 12, 16) === "VP8X" && (bytes[20] & 0x10) !== 0;
 }
 
 /** Reads the file itself, so a renamed video or document is refused. */

@@ -1,0 +1,321 @@
+{
+  "schemaVersion": 1,
+  "assets": {
+    "halfway-cafe/burgers/chicken--e7af440ff94a": {
+      "src": "/tv/cutouts/burgers-chicken.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/burgers/doublebrunch--fa67fde8b127": {
+      "src": "/tv/cutouts/burgers-doublebrunch.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/burgers/halfpounder--ea8d31b77829": {
+      "src": "/tv/cutouts/burgers-halfpounder.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/burgers/hamburger--e4ec4b7b2cbf": {
+      "src": "/tv/cutouts/burgers-hamburger.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/burgers/quarter--9630388dae6b": {
+      "src": "/tv/cutouts/burgers-quarter.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/burgers/singlebrunch--d7e026e1b214": {
+      "src": "/tv/cutouts/burgers-singlebrunch.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/drinks/apple-juice--e499beb72a80": {
+      "src": "/tv/cutouts/drinks-apple-juice.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/drinks/cansdrink--a629a5ee3e49": {
+      "src": "/tv/cutouts/drinks-cansdrink.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/drinks/cappucino--04ffd19db314": {
+      "src": "/tv/cutouts/drinks-cappucino.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/drinks/lucozade--03799cf57fe0": {
+      "src": "/tv/cutouts/drinks-lucozade.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/drinks/oasis-1--dc23522338df": {
+      "src": "/tv/cutouts/drinks-oasis-1.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/drinks/redbul--e5a8bb6d1072": {
+      "src": "/tv/cutouts/drinks-redbul.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/drinks/ribena--b02e6e0fb857": {
+      "src": "/tv/cutouts/drinks-ribena.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/drinks/tea--766bc7d37e44": {
+      "src": "/tv/cutouts/drinks-tea.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/extras/chips--09c43420635b": {
+      "src": "/tv/cutouts/extras-chips.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/extras/egg--fa722949545b": {
+      "src": "/tv/cutouts/extras-egg.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/extras/hashbrown--c109b2e46265": {
+      "src": "/tv/cutouts/extras-hashbrown.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/extras/mushrooms--496310808030": {
+      "src": "/tv/cutouts/extras-mushrooms.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/extras/sausage--c3b29865f26f": {
+      "src": "/tv/cutouts/extras-sausage.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/jackets/baconcheese--9494310c0103": {
+      "src": "/tv/cutouts/jackets-baconcheese.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/jackets/beans--c84c7a3caf3e": {
+      "src": "/tv/cutouts/jackets-beans.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/jackets/bolognaise--2736c4d051e3": {
+      "src": "/tv/cutouts/jackets-bolognaise.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/jackets/cheese--a3ebdced72db": {
+      "src": "/tv/cutouts/jackets-cheese.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/jackets/cheesesausage--7058ee38dd03": {
+      "src": "/tv/cutouts/jackets-cheesesausage.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/jackets/plain--4dbe6553cd3e": {
+      "src": "/tv/cutouts/jackets-plain.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/jackets/prawn--a7cbfd2a3596": {
+      "src": "/tv/cutouts/jackets-prawn.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/jackets/tunacheese--a820a01113b2": {
+      "src": "/tv/cutouts/jackets-tunacheese.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/jackets/tunamayo--8b358dd55622": {
+      "src": "/tv/cutouts/jackets-tunamayo.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/kids/burger--40d74f0eac8a": {
+      "src": "/tv/cutouts/kids-burger.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/kids/fishfingers--4339352b73dd": {
+      "src": "/tv/cutouts/kids-fishfingers.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/lunch/gamon--54b9151eca78": {
+      "src": "/tv/cutouts/lunch-gamon.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/lunch/lambchops--1c66a3879c88": {
+      "src": "/tv/cutouts/lunch-lambchops.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/lunch/nugget--b470894f9a21": {
+      "src": "/tv/cutouts/lunch-nugget.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/lunch/porkchops--3cb43efc81db": {
+      "src": "/tv/cutouts/lunch-porkchops.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/lunch/quarterchicken--250234dcc1f2": {
+      "src": "/tv/cutouts/lunch-quarterchicken.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/lunch/spaghetti--aab58617acf9": {
+      "src": "/tv/cutouts/lunch-spaghetti.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/omelettes/baconomelette--63d75367a566": {
+      "src": "/tv/cutouts/omelettes-baconomelette.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/omelettes/cheesemushroom--b9c8b56620d2": {
+      "src": "/tv/cutouts/omelettes-cheesemushroom.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/omelettes/cheesomelette--811f0471a99d": {
+      "src": "/tv/cutouts/omelettes-cheesomelette.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/omelettes/hamcheeseomelette--335a9ccaa748": {
+      "src": "/tv/cutouts/omelettes-hamcheeseomelette.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/omelettes/mushroomomelette--ec564bcb79d8": {
+      "src": "/tv/cutouts/omelettes-mushroomomelette.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/omelettes/plainomelette--94b722ddc07c": {
+      "src": "/tv/cutouts/omelettes-plainomelette.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/omelettes/spanishomelette--21b430f8fb22": {
+      "src": "/tv/cutouts/omelettes-spanishomelette.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/pancakes/eggsbenedict--4c2749587794": {
+      "src": "/tv/cutouts/pancakes-eggsbenedict.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/pancakes/pancake2--c096fea79e35": {
+      "src": "/tv/cutouts/pancakes-pancake2.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/paninis/cheese--b1413ddf7474": {
+      "src": "/tv/cutouts/paninis-cheese.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/paninis/hampanini--13bb07438d72": {
+      "src": "/tv/cutouts/paninis-hampanini.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/sandwiches/bacon--cfa44bfb8725": {
+      "src": "/tv/cutouts/sandwiches-bacon.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/sandwiches/breakfast--f539ef12d350": {
+      "src": "/tv/cutouts/sandwiches-breakfast.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/sandwiches/cheese--7a973d6a4e6d": {
+      "src": "/tv/cutouts/sandwiches-cheese.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/sandwiches/eggbacon--f9956696d6bf": {
+      "src": "/tv/cutouts/sandwiches-eggbacon.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/sandwiches/hamcheese--92297bdec0b4": {
+      "src": "/tv/cutouts/sandwiches-hamcheese.webp",
+      "shape": "cutout"
+    },
+    "halfway-cafe/set-breakfast/buildersbreakfast--d6b278d2db4d": {
+      "src": "/tv/plates/buildersbreakfast.webp",
+      "shape": "plate"
+    },
+    "halfway-cafe/set-breakfast/set6--5ae72c9ee6bd": {
+      "src": "/tv/plates/set6.webp",
+      "shape": "plate"
+    },
+    "halfway-cafe/set-breakfast/vegiiebreakfast--65bf1a4b6200": {
+      "src": "/tv/plates/vegiiebreakfast.webp",
+      "shape": "plate"
+    },
+    "halfway-cafe/set-breakfast/set1--9624d1731928": {
+      "src": "/tv/own/set1.webp",
+      "shape": "plate",
+      "own": true,
+      "large": "/tv/own/set1-large.webp"
+    },
+    "halfway-cafe/set-breakfast/set2--80c9fed3752e": {
+      "src": "/tv/own/set2.webp",
+      "shape": "plate",
+      "own": true,
+      "large": "/tv/own/set2-large.webp"
+    },
+    "halfway-cafe/set-breakfast/set3--9f0b751c24a1": {
+      "src": "/tv/own/set3.webp",
+      "shape": "plate",
+      "own": true,
+      "large": "/tv/own/set3-large.webp"
+    },
+    "halfway-cafe/set-breakfast/set4--dacdab2ed14d": {
+      "src": "/tv/own/set4.webp",
+      "shape": "plate",
+      "own": true,
+      "large": "/tv/own/set4-large.webp"
+    },
+    "halfway-cafe/set-breakfast/set7--bec98282fa79": {
+      "src": "/tv/own/set7.webp",
+      "shape": "plate",
+      "own": true,
+      "large": "/tv/own/set7-large.webp"
+    },
+    "halfway-cafe/set-breakfast/alldaybreakfast--a12f9caf946f": {
+      "src": "/tv/own/all-day-breakfast.webp",
+      "shape": "cutout",
+      "own": true,
+      "large": "/tv/own/all-day-breakfast-large.webp"
+    },
+    "halfway-cafe/set-breakfast/turkishbreakfast--6747d8b54f2c": {
+      "src": "/tv/own/mediterranean-breakfast.webp",
+      "shape": "cutout",
+      "own": true,
+      "large": "/tv/own/mediterranean-breakfast-large.webp"
+    },
+    "halfway-cafe/omelettes/hamomlette--3a320432c3c4": {
+      "src": "/tv/own/ham-omelette.webp",
+      "shape": "cutout",
+      "own": true,
+      "large": "/tv/own/ham-omelette-large.webp"
+    },
+    "halfway-cafe/pancakes/pancake1--a23014bff061": {
+      "src": "/tv/own/pancake-breakfast-1.webp",
+      "shape": "cutout",
+      "own": true,
+      "large": "/tv/own/pancake-breakfast-1-large.webp"
+    },
+    "halfway-cafe/pancakes/eggsroyale--e3f6d73b0ac4": {
+      "src": "/tv/own/eggs-royale.webp",
+      "shape": "cutout",
+      "own": true,
+      "large": "/tv/own/eggs-royale-large.webp"
+    },
+    "halfway-cafe/jackets/cheesebeans--fe7829c84a35": {
+      "src": "/tv/own/jacket-cheese-beans.webp",
+      "shape": "cutout",
+      "own": true,
+      "large": "/tv/own/jacket-cheese-beans-large.webp"
+    },
+    "halfway-cafe/lunch/lasagne--8913bb498420": {
+      "src": "/tv/own/lasagne.webp",
+      "shape": "cutout",
+      "own": true,
+      "large": "/tv/own/lasagne-large.webp"
+    },
+    "halfway-cafe/lunch/shepperds--4adbc383436c": {
+      "src": "/tv/own/shepherds-pie.webp",
+      "shape": "cutout",
+      "own": true,
+      "large": "/tv/own/shepherds-pie-large.webp"
+    },
+    "halfway-cafe/sandwiches/blt--12382ae7e312": {
+      "src": "/tv/own/blt-sandwich.webp",
+      "shape": "cutout",
+      "own": true,
+      "large": "/tv/own/blt-sandwich-large.webp"
+    },
+    "halfway-cafe/sandwiches/sausageonion--91eb562c7e0d": {
+      "src": "/tv/own/sausage-onions-sandwich.webp",
+      "shape": "cutout",
+      "own": true,
+      "large": "/tv/own/sausage-onions-sandwich-large.webp"
+    },
+    "halfway-cafe/burgers/cheeseburger--0c6de1aafcd2": {
+      "src": "/tv/own/cheese-burger.webp",
+      "shape": "cutout",
+      "own": true,
+      "large": "/tv/own/cheese-burger-large.webp"
+    }
+  }
+}

@@ -134,12 +134,14 @@ export function Seconds({
 }
 
 export function FileButton({
+  accept = IMAGE_TYPES,
   label,
   name,
   disabled,
   primary = false,
   onFile,
 }: {
+  accept?: string;
   label: string;
   name: string;
   disabled: boolean;
@@ -157,7 +159,7 @@ export function FileButton({
       <input
         type="file"
         className="sr-only"
-        accept={IMAGE_TYPES}
+        accept={accept}
         aria-label={name}
         disabled={disabled}
         onChange={(event) => {

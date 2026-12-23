@@ -11,9 +11,17 @@ import {
   itemTarget,
   type TvMedia,
   type TvMediaUrl,
+  type TvPhotoShape,
+  type TvPhotos,
 } from "@/lib/tv/tv-media";
 import { BUTTON, FileButton, Panel, Toggle } from "./controls";
 import { uploadErrorText, uploadTvImage } from "./upload-tv-image";
+
+const SHAPES: { value: TvPhotoShape; label: string }[] = [
+  { value: "photo", label: "Photo in a rounded frame" },
+  { value: "cutout", label: "No frame (transparent background)" },
+  { value: "plate", label: "Round plate from above (can turn)" },
+];
 
 function TargetSelect({
   areas,
@@ -52,20 +60,110 @@ function TargetSelect({
   );
 }
 
+/** Every product of this TV with the photo it uses now, each with its own button. */
+function ProductPhotos({
+  areas,
+  config,
+  disabled,
+  photos,
+  onFile,
+  onRemove,
+}: {
+  areas: QrMenuCategory[];
+  config: TvConfig;
+  disabled: boolean;
+  photos: TvPhotos;
+  onFile: (file: File, target: string, replacedId: string | null) => void;
+  onRemove: (publicId: string) => void;
+}) {
+  return (
+    <div className="divide-y divide-neutral-200">
+      {areas.map(({ slug, name, products }) => {
+        const rows = products.map((product) => {
+          const uploaded = config.media.find(({ target }) => target === itemTarget(product.id));
+          const cutout = photos.cutouts?.[product.id];
+          const src = uploaded
+            ? photos.media[uploaded.publicId]?.still
+            : (cutout?.src ?? photos.products[product.id]);
+          const status = uploaded
+            ? "Uploaded here"
+            : cutout?.own
+              ? "Your own photo"
+              : src
+                ? "Website photo, your own is missing"
+                : "No photo";
+          return { product, uploaded, src, status, done: Boolean(uploaded || cutout?.own) };
+        });
+        return (
+          <details key={slug}>
+            <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 text-sm font-semibold text-neutral-900">
+              {name}
+              <span className="text-xs font-normal text-neutral-600">
+                {rows.filter(({ done }) => done).length} of {rows.length} with your own photo
+              </span>
+            </summary>
+            <ul className="space-y-3 pb-4">
+              {rows.map(({ product, uploaded, src, status }) => (
+                <li key={product.id} className="flex flex-wrap items-center gap-3">
+                  {src ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={src}
+                      alt=""
+                      loading="lazy"
+                      className="h-14 w-16 shrink-0 rounded-md bg-neutral-800 object-contain"
+                    />
+                  ) : (
+                    <span className="h-14 w-16 shrink-0 rounded-md border border-dashed border-neutral-400" />
+                  )}
+                  <span className="min-w-32 flex-1 text-sm font-medium text-neutral-900">
+                    {product.name}
+                    <span className="block text-xs font-normal text-neutral-600">{status}</span>
+                  </span>
+                  <span className="flex gap-2">
+                    <FileButton
+                      label={src ? "Replace" : "Add"}
+                      name={`Choose photo for ${product.name}`}
+                      disabled={disabled}
+                      onFile={(file) =>
+                        onFile(file, itemTarget(product.id), uploaded?.publicId ?? null)
+                      }
+                    />
+                    {uploaded ? (
+                      <button
+                        type="button"
+                        className={BUTTON}
+                        aria-label={`Undo photo of ${product.name}`}
+                        onClick={() => onRemove(uploaded.publicId)}
+                      >
+                        Undo
+                      </button>
+                    ) : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function TvMediaPanel({
   board,
   categories,
   config,
-  mediaUrls,
   onUploaded,
+  photos,
   update,
 }: {
   board: TvBoard | null;
   categories: QrMenuCategory[];
   config: TvConfig;
-  mediaUrls: Record<string, TvMediaUrl>;
   /** Adds the image to the draft of the TV that was open when the upload began. */
   onUploaded: (media: TvMedia, url: TvMediaUrl, replacedId: string | null) => void;
+  photos: TvPhotos;
   update: (changes: Partial<TvConfig>) => void;
 }) {
   const areas = selectTvCategories(categories, config);
@@ -81,14 +179,19 @@ export default function TvMediaPanel({
     setUploading(file.name);
     setError(null);
     try {
-      const { image, url } = await uploadTvImage(file);
-      onUploaded({ ...image, target: uploadTarget }, url, replacedId);
+      const { image, url, transparent } = await uploadTvImage(file);
+      const replaced = config.media.find(({ publicId }) => publicId === replacedId);
+      const shape = replaced?.shape ?? (transparent ? "cutout" : "photo");
+      onUploaded({ ...image, target: uploadTarget, shape }, url, replacedId);
     } catch (reason) {
       setError(uploadErrorText(reason));
     } finally {
       setUploading(null);
     }
   }
+
+  const remove = (removedId: string) =>
+    update({ media: config.media.filter(({ publicId }) => publicId !== removedId) });
 
   return (
     <div className="space-y-4">
@@ -99,8 +202,25 @@ export default function TvMediaPanel({
         </p>
       ) : null}
       <Panel
+        title="Photo of each product"
+        hint="Change one photo without touching the others. The website and QR menu keep theirs."
+      >
+        <ProductPhotos
+          areas={areas}
+          config={config}
+          disabled={uploading !== null}
+          photos={photos}
+          onFile={(file, itemOf, replacedId) => void upload(file, itemOf, replacedId)}
+          onRemove={remove}
+        />
+        <p role="status" className="text-sm text-neutral-700 empty:hidden">
+          {uploading ? `Uploading ${uploading}…` : ""}
+        </p>
+      </Panel>
+
+      <Panel
         title="Add an image"
-        hint="For moving images choose animated WebP: it is sharper and much smaller than a GIF. GIF, JPG and PNG work too. Up to 10 MB, about 960 × 540."
+        hint="PNG or WebP photos with a transparent background blend into the menu. For moving images choose animated WebP: it is sharper and much smaller than a GIF. GIF, JPG and PNG work too. Up to 10 MB, about 960 × 540."
       >
         <div className="space-y-3">
           <TargetSelect
@@ -131,7 +251,7 @@ export default function TvMediaPanel({
         ) : (
           <ul className="space-y-3">
             {config.media.map((media) => {
-              const url = mediaUrls[media.publicId];
+              const url = photos.media[media.publicId];
               const visible = url && (showing.has(url.src) || showing.has(url.still));
               return (
                 <li key={media.publicId} className="rounded-lg border border-neutral-200 p-3">
@@ -165,6 +285,26 @@ export default function TvMediaPanel({
                         }
                       />
                     </div>
+                    <select
+                      aria-label={`How ${media.label} looks`}
+                      value={media.shape}
+                      onChange={(event) =>
+                        update({
+                          media: config.media.map((entry) =>
+                            entry.publicId === media.publicId
+                              ? { ...entry, shape: event.target.value as TvPhotoShape }
+                              : entry,
+                          ),
+                        })
+                      }
+                      className="col-span-2 min-h-11 w-full min-w-0 rounded-lg border border-neutral-300 bg-white px-2 text-sm text-neutral-900"
+                    >
+                      {SHAPES.map(({ value, label }) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
                     <FileButton
                       label="Replace"
                       name={`Replace ${media.label}`}
@@ -175,13 +315,7 @@ export default function TvMediaPanel({
                       type="button"
                       className={BUTTON}
                       aria-label={`Remove ${media.label}`}
-                      onClick={() =>
-                        update({
-                          media: config.media.filter(
-                            ({ publicId }) => publicId !== media.publicId,
-                          ),
-                        })
-                      }
+                      onClick={() => remove(media.publicId)}
                     >
                       Remove
                     </button>

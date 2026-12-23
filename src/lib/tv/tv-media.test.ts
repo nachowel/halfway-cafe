@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import type { AuthClaimSubject } from "../admin-auth-core.ts";
 import { checkTvUpload, createTvUploadTicket, getTvMediaUrl } from "./tv-media-core.ts";
-import { assignTvMedia, inspectTvImage, normalizeTvMedia, type TvMedia } from "./tv-media.ts";
+import { assignTvMedia, hasTransparency, inspectTvImage, normalizeTvMedia, type TvMedia } from "./tv-media.ts";
 
 const ADMIN: AuthClaimSubject = { app_metadata: { role: "halfway_admin" } };
 const KEYS = { cloudName: "demo", apiKey: "123", apiSecret: "abcd" };
@@ -17,6 +17,7 @@ function media(changes: Partial<TvMedia> = {}): TvMedia {
     animated: true,
     label: "steam.gif",
     target: "category:drinks",
+    shape: "photo",
     ...changes,
   };
 }
@@ -56,6 +57,13 @@ test("the file itself decides its format and whether it moves", () => {
   assert.equal(inspectTvImage(padded(0, 0, 0, 24, ...ascii("ftypmp42"))), null);
   assert.equal(inspectTvImage(padded(...ascii("<svg onload="))), null);
   assert.equal(inspectTvImage(gif(3).subarray(0, 10)), null);
+});
+
+test("images with a transparent background are recognised", () => {
+  assert.ok(hasTransparency(webp("VP8X", 0x10)));
+  assert.ok(!hasTransparency(webp("VP8X", 0x02)));
+  assert.ok(!hasTransparency(webp("VP8 ", 0x10)));
+  assert.ok(!hasTransparency(gif(1)));
 });
 
 test("saved images outside the TV folder or with broken fields are dropped", () => {

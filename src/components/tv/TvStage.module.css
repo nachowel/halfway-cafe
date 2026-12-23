@@ -18,23 +18,33 @@
 }
 
 .header {
+  position: relative;
   display: flex;
   flex-shrink: 0;
   align-items: center;
   gap: calc(var(--u) * 14);
   height: calc(var(--u) * var(--b-header));
   padding: 0 calc(var(--u) * var(--b-paddingX));
-  background: var(--tv-panel);
+}
+
+.header::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: calc(var(--u) * 2);
+  background: linear-gradient(90deg, transparent, var(--tv-rule) 15%, var(--tv-rule) 85%, transparent);
+  content: "";
 }
 
 .logo {
-  width: calc(var(--u) * 44);
-  height: calc(var(--u) * 44);
+  width: calc(var(--u) * 50);
+  height: calc(var(--u) * 50);
   border-radius: calc(var(--u) * 8);
 }
 
 .brandName {
-  font-size: calc(var(--u) * 34);
+  font-size: calc(var(--u) * 38);
   font-weight: 700;
 }
 
@@ -49,6 +59,7 @@
 }
 
 .body {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -59,22 +70,20 @@
 
 .cardsHeading {
   display: flex;
-  flex-shrink: 0;
+  flex: 1;
   align-items: baseline;
-  gap: calc(var(--u) * 22);
-  height: calc(var(--u) * var(--m-cardsHeadingBox));
-  margin-bottom: calc(var(--u) * var(--b-cardsHeadingMargin));
-  overflow: hidden;
+  justify-content: center;
+  gap: calc(var(--u) * 20);
   white-space: nowrap;
 }
 
 .cardsHeading h2 {
   color: var(--tv-heading);
-  font-family: inherit;
+  font-family: var(--font-tv-heading), sans-serif;
   font-size: calc(var(--u) * var(--m-cardsHeading));
   font-weight: 700;
-  letter-spacing: 0.01em;
-  line-height: calc(var(--u) * var(--m-cardsHeadingBox));
+  letter-spacing: 0.02em;
+  line-height: 1;
   text-transform: uppercase;
 }
 
@@ -92,35 +101,86 @@
   margin-bottom: calc(var(--u) * var(--b-cardsMargin));
 }
 
+/* The card starts behind the plate, which stands out above it. */
 .card {
-  padding: calc(var(--u) * var(--b-cardPadding));
-  border-radius: calc(var(--u) * 12);
+  position: relative;
+  z-index: 0;
+  padding: 0 calc(var(--u) * var(--b-cardPadding)) calc(var(--u) * var(--b-cardPadding));
+}
+
+.card::before {
+  position: absolute;
+  z-index: -1;
+  inset: calc(var(--u) * var(--m-cardOverhang)) 0 0;
+  border: calc(var(--u) * 2) solid var(--tv-rule);
+  border-radius: calc(var(--u) * 14);
+  background: var(--tv-panel);
+  opacity: 0.86;
+  content: "";
+}
+
+.cardPhotoArea {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(var(--u) * var(--m-cardPhotoArea));
+  margin: 0 calc(var(--u) * var(--b-cardPadding) * -1);
+}
+
+.cardPhoto {
+  width: calc(var(--u) * var(--m-cardPhoto));
+  height: calc(var(--u) * var(--m-cardPhoto));
+}
+
+.cardPhoto.framed {
+  width: calc(var(--u) * var(--m-cardPhoto) * 1.15);
+  height: calc(var(--u) * var(--m-cardPhoto) * 0.86);
+}
+
+/* A dish that still needs its photo shows the cafe logo. */
+.noPhoto {
+  display: grid;
+  width: calc(var(--u) * var(--m-cardPhoto) * 0.72);
+  height: calc(var(--u) * var(--m-cardPhoto) * 0.72);
+  place-items: center;
+  border: calc(var(--u) * 2) solid var(--tv-rule);
+  border-radius: 50%;
   background: var(--tv-panel);
 }
 
-.cardTop {
+/* Only the plate turns; the text beside it is never inside this element. */
+.spin {
+  animation: spin var(--spin-seconds) linear infinite;
+  animation-direction: var(--spin-direction);
+  will-change: transform;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.cardLine {
   display: flex;
-  align-items: center;
-  gap: calc(var(--u) * var(--b-cardPhotoGap));
-  height: calc(var(--u) * var(--m-cardPhoto));
+  align-items: baseline;
+  justify-content: space-between;
+  line-height: calc(var(--u) * var(--m-cardLine));
+  white-space: nowrap;
 }
 
 .cardName {
   font-size: calc(var(--u) * var(--m-cardName));
   font-weight: 700;
-  line-height: 1.05;
 }
 
 .cardPrice {
-  margin-top: calc(var(--u) * 4);
   color: var(--tv-price);
   font-size: calc(var(--u) * var(--m-cardPrice));
   font-weight: 700;
-  line-height: 1;
 }
 
 .cardDescription {
-  margin-top: calc(var(--u) * 6);
   font-size: calc(var(--u) * var(--m-cardDescription));
   line-height: calc(var(--u) * var(--m-cardDescriptionLine));
 }
@@ -136,7 +196,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: calc(var(--u) * var(--m-blockGap));
+  gap: calc(var(--u) * (var(--m-blockGap) + var(--gap-spread)));
   min-height: 0;
 }
 
@@ -146,33 +206,35 @@
   bottom: 0;
   left: calc(var(--u) * var(--b-columnGap) / -2);
   width: calc(var(--u) * 2);
-  background: var(--tv-rule);
+  background: linear-gradient(transparent, var(--tv-rule) 8%, var(--tv-rule) 92%, transparent);
   content: "";
 }
 
-.headingRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: calc(var(--u) * var(--b-headingGap));
-  height: calc(var(--u) * var(--m-headingBox));
-  margin-bottom: calc(var(--u) * var(--m-headingMargin));
+.block {
+  position: relative;
 }
 
-.columns[data-photo-side="left"] .headingRow {
-  flex-direction: row-reverse;
-  justify-content: flex-end;
+/* Photos have the space to the right of the text, or to the left of it. */
+.column[data-rail="true"] .block {
+  padding-right: calc(100% - var(--u) * var(--list));
+}
+
+.columns[data-photo-side="left"] .column[data-rail="true"] .block {
+  padding-right: 0;
+  padding-left: calc(100% - var(--u) * var(--list));
 }
 
 .heading {
+  display: flex;
+  align-items: center;
+  margin-bottom: calc(var(--u) * var(--m-headingMargin));
   overflow: hidden;
   color: var(--tv-heading);
-  font-family: inherit;
+  font-family: var(--font-tv-heading), sans-serif;
   font-size: calc(var(--u) * var(--m-heading));
   font-weight: 700;
-  letter-spacing: 0.01em;
-  line-height: 1.1;
-  text-overflow: ellipsis;
+  letter-spacing: 0.02em;
+  line-height: 1;
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -192,7 +254,7 @@
   justify-content: flex-end;
   height: calc(var(--u) * var(--m-tableLabelBox));
   color: var(--tv-note);
-  font-size: calc(var(--u) * var(--m-description));
+  font-size: calc(var(--u) * var(--m-description) * 0.88);
   font-weight: 700;
   line-height: calc(var(--u) * var(--m-tableLabelBox));
 }
@@ -221,24 +283,12 @@
 }
 
 .name {
-  display: flex;
   flex: 1;
   min-width: 0;
+  padding-right: calc(var(--u) * var(--m-leader) / 2);
   font-size: calc(var(--u) * var(--m-name));
   font-weight: 600;
   line-height: calc(var(--u) * var(--m-nameLine));
-}
-
-/* Faint dots lead the eye from the name to its price. */
-.name::after {
-  flex: 1;
-  align-self: flex-end;
-  height: calc(var(--u) * var(--m-name) * 0.36);
-  margin: 0 calc(var(--u) * var(--b-leaderAfter)) 0 calc(var(--u) * var(--b-leaderBefore));
-  background: radial-gradient(circle, var(--tv-rule) 22%, transparent 30%) left top /
-    calc(var(--u) * 14) calc(var(--u) * 6) repeat-x;
-  opacity: 0.75;
-  content: "";
 }
 
 .price {
@@ -257,8 +307,9 @@
   width: calc(var(--u) * var(--m-tablePriceColumn));
 }
 
-.table .row:nth-child(odd) {
-  background: linear-gradient(90deg, transparent, var(--tv-panel) 30%);
+/* Three prices per row need a guide for the eye. */
+.table .row {
+  box-shadow: 0 calc(var(--u) * 1) 0 var(--tv-panel);
 }
 
 .description {
@@ -287,32 +338,59 @@
   object-fit: cover;
 }
 
-.cardPhoto {
-  width: calc(var(--u) * var(--m-cardPhoto));
-  height: calc(var(--u) * var(--m-cardPhoto));
-  border-radius: 50%;
+.cutout img {
+  object-fit: contain;
 }
 
-.headingPhoto {
-  width: calc(var(--u) * var(--m-headingPhoto));
-  height: calc(var(--u) * var(--m-headingPhotoHeight));
-  border-radius: calc(var(--u) * 10);
+.framed {
+  border-radius: calc(var(--u) * 12);
+}
+
+.spot {
+  position: absolute;
+}
+
+.fill {
+  width: 100%;
+  height: 100%;
+}
+
+.rail {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: calc(var(--u) * (var(--list) + var(--b-photoGap) * 2));
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * var(--b-photoGap));
+}
+
+.columns[data-photo-side="left"] .rail {
+  right: calc(var(--u) * (var(--list) + var(--b-photoGap) * 2));
+  left: 0;
+}
+
+.railPhoto {
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
 }
 
 .strip {
   display: flex;
   flex-shrink: 0;
   gap: calc(var(--u) * 14);
-  margin-top: auto;
+  margin: auto 0;
 }
 
 .stripPhoto {
   flex: 1;
   height: 100%;
-  border-radius: calc(var(--u) * 12);
 }
 
 .message {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;

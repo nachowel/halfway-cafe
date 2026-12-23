@@ -53,6 +53,8 @@ async function loadSnapshot() {
   return Object.fromEntries(tables);
 }
 
+/** Tables the admin may change here, all in memory. */
+const WRITABLE = ["site_settings", "menu_items"];
 const db = await loadSnapshot();
 const sessions = new Map();
 const writes = [];
@@ -96,6 +98,21 @@ function queryRows(table, params) {
   return rows.slice(0, Number(params.get("limit") ?? rows.length));
 }
 
+/** Creates or changes products, as the product form does. */
+function writeMenuItem(method, params, body) {
+  if (method === "POST") {
+    const row = { id: randomUUID(), sort_order: 0, active: true, ...body };
+    db.menu_items = [...db.menu_items, row];
+    writes.push({ table: "menu_items", method, body });
+    return [201];
+  }
+  if (method !== "PATCH") return [405, { message: "Only insert and update are mocked" }];
+  const ids = new Set(queryRows("menu_items", params).map((row) => row.id));
+  db.menu_items = db.menu_items.map((row) => (ids.has(row.id) ? { ...row, ...body } : row));
+  writes.push({ table: "menu_items", method, body });
+  return [204];
+}
+
 function handle(request, url, body) {
   const account = sessions.get(request.headers.authorization?.replace(/^Bearer /, ""));
   const { pathname, searchParams } = url;
@@ -126,11 +143,12 @@ function handle(request, url, body) {
     return [200, queryRows(table, searchParams)];
   }
 
-  // Mirrors the site_settings write policy, is_halfway_admin().
-  if (table !== "site_settings" || account?.app_metadata.role !== "halfway_admin") {
+  // Mirrors the write policies, is_halfway_admin().
+  if (!WRITABLE.includes(table) || account?.app_metadata.role !== "halfway_admin") {
     return [403, { code: "42501", message: "new row violates row-level security policy" }];
   }
   if (failWrites) return [500, { code: "XX000", message: "Simulated write failure" }];
+  if (table === "menu_items") return writeMenuItem(request.method, searchParams, body);
   if (request.method !== "POST") return [405, { message: "Only upsert is mocked" }];
 
   const rows = [body].flat();

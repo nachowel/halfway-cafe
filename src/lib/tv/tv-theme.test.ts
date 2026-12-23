@@ -28,6 +28,7 @@ test("text stays readable in every colour choice", () => {
       const pairs = (["text", "muted", "heading", "price", "note"] as const).flatMap((key) => [
         [key, theme[key], theme.background],
         [`${key} on panel`, theme[key], theme.panel],
+        [`${key} on smoke`, theme[key], theme.smoke],
       ]);
       for (const [name, text, background] of pairs) {
         const ratio = contrast(text, background);

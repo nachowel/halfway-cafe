@@ -209,15 +209,29 @@ TV 1 (85 inç)                              TV 2 ve TV 3 (43 inç)
 
 - **Yerleşim:** kategoriler bölünmeden 2–4 kolona dizilir. Sığan en büyük yazı seçilir, eşitlikte en az boşluk bırakan kolon sayısı kullanılır. Admin kolon sayısını ve genişliklerini kendisi de seçebilir. Yazı boyutu ayarları görelidir: yazı her zaman ekranı doldurur, bir bölüm büyüyünce diğerleri biraz küçülebilir.
 - **Yazı boyutu:** ürün adları 1080p tasarımda TV 1'de 22, TV 2'de 39, TV 3'te 42 px'tir. Bu, gerçek ekranlarda yaklaşık 2,2 cm, 1,9 cm ve 2,1 cm yazı boyutu eder. Set Breakfasts başlığı TV 1'deki adları 24'ten 22 px'e indirdi. Alt sınır TV 1'de 20 (yaklaşık 2,0 cm), diğerlerinde 28 px'tir (yaklaşık 1,4 cm). Böylece TV 1'e yeni ürün eklemek için pay kalır.
-- **Sığmayan kategori** panoya konmaz, admin paneli adını söyler ve kaydetmeyi engeller. Kayıttan sonra menü büyürse geri kalan pano yayında kalır.
+- **Sığmayan kategori** panoya konmaz, admin paneli adını söyler ve kaydetmeyi engeller. TV 1 Canva modundayken yalnızca uyarı gösterilir (`tv-room.ts`). Kayıttan sonra menü büyürse geri kalan pano yayında kalır.
 - **Fotoğraflar:** başlık yanında küçük bir fotoğraf, metnin altında yer kalırsa üçlü bir şerit bulunur. Fotoğraflar ekranın yaklaşık %8–9'unu kaplar. Her alan kendi zamanlayıcısıyla en fazla üç fotoğrafı yumuşak geçişle değiştirir. Stok fotoğraflar kullanılmaz.
-- **Set Breakfasts:** set kahvaltılar ortak başlık altında "Set 1"–"Set 7" kısa adlarıyla gösterilir. Başlığın yanındaki "All set breakfasts include tea or coffee and 2 toast or bread." cümlesi, sitenin mobil kahvaltı sayfasında zaten yayında olan bilgidir. İki yer de `src/lib/menu-notes.ts` dosyasındaki aynı metni kullanır.
+- **Set Breakfasts:** set kahvaltılar ortak başlık altında "Set 1"–"Set 7" kısa adlarıyla gösterilir. Başlığın yanındaki "All set breakfasts include tea or coffee and 1 toast or bread." cümlesi, sitenin mobil kahvaltı sayfasında zaten yayında olan bilgidir. İki yer de `src/lib/menu-notes.ts` dosyasındaki aynı metni kullanır.
 - **Sandviçler** tek satırda Roll, Sandwich ve Baguette sütunlarıyla gösterilir.
 - **Renkler:** önerilen ve varsayılan görünüm antrasit zemin, turkuaz-yeşil başlık, beyaz ürün adı ve altın sarısı fiyattır. Diğer zeminler (koyu yeşil, siyah), başlık (altın, turuncu), ürün adı (krem) ve fiyat (açık sarı, beyaz) renkleri seçilebilir. Bütün birleşimlerde kontrast en az 4,5:1'dir.
 - **Admin önizlemesi:** tek TV büyütülebilir veya üç TV 85:43 gerçek oranıyla birlikte görülebilir. "Use the recommended design on this TV" düğmesi tasarımı varsayılana döndürür; kategoriler, ürünler ve yüklenen görseller kalır.
 - **İçecekler:** tek "Drinks" kategorisi TV'de Hot Drinks ve Cold Drinks başlıklarıyla gösterilir. Ayrım ürün adındaki kelimelere göre yapılır (tea, coffee, latte, hot ve benzeri; "iced" soğuk sayılır). Tanınmayan yeni bir içecek soğuk listede görünür. Veritabanı kategorisi değişmez ve ayar kapatılabilir.
 - **Kısa adlar:** başlığın zaten söylediği kelime tekrarlanmaz, duvardaki menüde olduğu gibi ("Sandwiches" altında "Egg Sandwich" yerine "Egg"). Veritabanındaki ad değişmez.
 - **Açıklamalar:** bütün ürünlerde aynı olan açıklama başlığın altında bir kez yazılır. Yalnızca adı tekrar eden açıklama gösterilmez. TV 3'te açıklamalar kapalıdır, çünkü genel ifadelerdir ("Cold canned drink.").
+
+#### TV-DESIGN-V2 (tasarım onaylandı, yerelde, yayın onayı bekliyor)
+
+`345096a` sürümü canlıdadır. Bu bölüm, yukarıdaki yerleşim, yazı boyutu, fotoğraf ve renk maddelerinin yerine geçecek yeni tasarımı anlatır.
+
+- **Yerleşim:** noktalı çizgi yoktur. Fiyatlar ürün adına yaklaştırılır, artan genişlik fotoğraf sütunu olur (`listWidth`, `rail`). Sütuna yer kalmayan listelerde fotoğraflar satırların boş kısmına yerleşir (`spots`), kolonun altında yer kalırsa bir şerit eklenir. Boş yer, yazı genişliği tablosuyla hesaplanır (`tv-text.ts`).
+- **Yazı boyutu:** ürün adları TV 1'de 22, TV 2'de 43, TV 3'te 44 px.
+- **Set tabakları:** yuvarlak tabak görselleri CSS ile döner. Yazılar dönen öğenin dışındadır. Hız, yön ve açma/kapatma admin panelindedir.
+- **Arka plan:** `TvBackdrop` tek küçük duman görselini büyütür ve yalnızca `transform` ile hareket ettirir. Hareket, yoğunluk ve isteğe bağlı kendi arka plan görseli (Canva) TV başına ayarlanır.
+- **Görseller:** `public/tv` içindeki şeffaf görseller sitedeki fotoğraflardan yerelde üretildi, eşleşme `src/data/tv-cutouts.v1.json` dosyasındadır. Set tabakları üstten görünecek şekilde perspektif olarak düzeltildi. Birleştirilmiş görsel kullanılmaz: Set 5, kendi fotoğrafı eklenene kadar kafe logosunu gösterir. Üründe fotoğraf admin panelinden değişirse şeffaf görsel kullanılmaz, yeni fotoğraf gösterilir.
+- **Yüklenen görseller:** her biri için çerçeveli, çerçevesiz veya yuvarlak tabak seçilir. Şeffaf PNG ve WebP kendiliğinden çerçevesiz gelir.
+- **Kendi fotoğraflarımız:** 16 ürünün gerçek fotoğrafı `public/tv/own` içindedir. Yalnızca arka plan, ışık, renk ve kadraj düzenlendi. Diğer ürünler geçici olarak sitedeki görseli kullanır. Liste: [TV-MISSING-PHOTOS.md](TV-MISSING-PHOTOS.md).
+- **Ürün fotoğrafları:** Media bölümündeki "Photo of each product" panelinde 108 ürünün her birinin görseli ayrı ayrı değiştirilir ve geri alınır.
+- **Varsayılan tema:** Petrol. Yeni tasarımdan önce kaydedilmiş `charcoal` ayarı kendiliğinden Petrol olur. Sonradan seçilen Charcoal korunur.
 
 ### 5.5 Medya ve animasyon
 
@@ -318,6 +332,16 @@ Cami TV App ile aynı yöntem kullanılır.
 | Bardağa dökülen soğuk içecek | Cold Drinks başlığı, reklam | 960×540 veya 960×960 | 4–5 sn |
 
 Başlık yanındaki alan küçüktür (yaklaşık 145×75 tasarım pikseli). Akış ve buhar gibi ince hareketler reklamda ve TV 1 kartlarında daha iyi görünür.
+
+### 5.10 TV 1 Canva menüsü
+
+- Panelde TV 1 için "Live menu" (varsayılan) veya "Canva menu" seçilir. Ayar `tv_config:1` kaydındadır, migration gerekmez.
+- Resim tam 3840×2150 JPG, PNG veya WebP olmalıdır (en çok 10 MB). `c_limit,w_3840/q_90:444/f_jpg` ile kendi boyutunda gösterilir. 4K ekranda üstte ve altta 5'er px boşluk kalır.
+- 7 tabak Cloudinary'de aynı resimden 344×344 kesilir (ölçülen çap 352, her yandan 4 px küçük) ve yalnızca `transform` ile döner. Konumlar `src/lib/tv/tv-canva.ts` içindedir. Tasarımda tabaklar yer değiştirirse bu dosya güncellenir.
+- Tabak tam yuvarlak olmalı ve yemek kenardan taşmamalıdır. Taşan kısım sabit resimde kalır ve dönerken görünür.
+- Resim yüklenemezse canlı menü görünür ve her dakika yeniden denenir. Resimdeki fiyatlar veritabanını izlemez.
+- `/tv/1?debug=1` ekran ölçüsünü ve `devicePixelRatio` değerini gösterir.
+- Yerelde sahte Cloudinary ve sahte veritabanıyla denendi. Gerçek Cloudinary yüklemesi ve gerçek TV denemesi yapılmadı.
 
 ## 6. Önerilen dosya yapısı
 

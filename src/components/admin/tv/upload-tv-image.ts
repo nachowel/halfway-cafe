@@ -1,7 +1,10 @@
 import { confirmTvUpload, requestTvUpload } from "@/app/admin/tv-menu/actions";
+import { TV_CANVA_SIZE, isTvCanvaSize } from "@/lib/tv/tv-canva";
 import {
   TV_MEDIA_MAX_BYTES,
+  hasTransparency,
   inspectTvImage,
+  type TvCanvaUrls,
   type TvImage,
   type TvMediaUrl,
 } from "@/lib/tv/tv-media";
@@ -18,11 +21,20 @@ export function uploadErrorText(reason: unknown) {
 /** Sends one file from the browser to Cloudinary. Nothing is published by this. */
 export async function uploadTvImage(
   file: File,
-): Promise<{ image: TvImage; url: TvMediaUrl; large: TvMediaUrl }> {
+): Promise<{
+  image: TvImage;
+  url: TvMediaUrl;
+  large: TvMediaUrl;
+  /** Large still version, for the background. */
+  backdrop: string;
+  canva: TvCanvaUrls;
+  transparent: boolean;
+}> {
   if (file.size > TV_MEDIA_MAX_BYTES) {
     throw new TvUploadError("This file is over 10 MB. Please choose a smaller one.");
   }
-  const image = inspectTvImage(new Uint8Array(await file.arrayBuffer()));
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const image = inspectTvImage(bytes);
   if (!image) throw new TvUploadError("Please choose a GIF, WebP, JPG or PNG image.");
 
   const request = await requestTvUpload();
@@ -49,5 +61,26 @@ export async function uploadTvImage(
     image: { publicId, version, ...image, label: file.name },
     url: checked.url,
     large: checked.large,
+    backdrop: checked.backdrop,
+    canva: checked.canva,
+    transparent: hasTransparency(bytes),
   };
+}
+
+/** A finished menu for TV 1. Its size is checked before anything is sent. */
+export async function uploadTvCanva(file: File) {
+  const found = inspectTvImage(new Uint8Array(await file.arrayBuffer()));
+  if (!found || found.format === "gif" || found.animated) {
+    throw new TvUploadError("Please choose a still JPG, PNG or WebP picture.");
+  }
+  const bitmap = await createImageBitmap(file).catch(() => null);
+  if (!bitmap) throw new TvUploadError("This picture could not be opened. Please save it again.");
+  const { width, height } = bitmap;
+  bitmap.close();
+  if (!isTvCanvaSize({ width, height })) {
+    throw new TvUploadError(
+      `This picture is ${width} x ${height} pixels. It must be exactly ${TV_CANVA_SIZE.width} x ${TV_CANVA_SIZE.height}, or the plates would turn in the wrong place.`,
+    );
+  }
+  return uploadTvImage(file);
 }

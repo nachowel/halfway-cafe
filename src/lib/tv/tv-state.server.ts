@@ -10,7 +10,7 @@ import {
   type TvScreenId,
 } from "./tv-config";
 import { TV_PROMOTION_IMAGE_WIDTH } from "./tv-media-core";
-import { getTvMediaUrls, getTvPhotos } from "./tv-photos.server";
+import { getTvBackdrops, getTvCanvaPictures, getTvMediaUrls, getTvPhotos } from "./tv-photos.server";
 import {
   TV_PROMOTIONS_KEY,
   TV_TURNS_DELAY_MS,
@@ -65,6 +65,11 @@ export async function getTvAdminState() {
       savedAt,
       photos: {
         products: products.small,
+        cutouts: products.cutouts,
+        backdrops: getTvBackdrops(TV_SCREEN_IDS.flatMap((screen) => configs[screen].backdrop ?? [])),
+        canva: getTvCanvaPictures(
+          TV_SCREEN_IDS.flatMap((screen) => configs[screen].canvaImage ?? []),
+        ),
         media: getTvMediaUrls(TV_SCREEN_IDS.flatMap((screen) => configs[screen].media)),
       },
       promotionPhotos: {
@@ -91,6 +96,7 @@ export async function getTvState(screen: TvScreenId): Promise<TvState | null> {
 
   const config = state.configs[screen];
   const categories = state.categories.filter(({ slug }) => config.categorySlugs.includes(slug));
+  const productIds = categories.flatMap(({ products }) => products.map(({ id }) => id));
   return {
     status: "ready",
     version: process.env.VERCEL_GIT_COMMIT_SHA?.trim() ?? "",
@@ -108,9 +114,12 @@ export async function getTvState(screen: TvScreenId): Promise<TvState | null> {
           ),
     turns: getTvTurns(screen, state, state.configs, state.savedAt + TV_TURNS_DELAY_MS),
     photos: {
-      products: only(
-        state.photos.products,
-        categories.flatMap(({ products }) => products.map(({ id }) => id)),
+      products: only(state.photos.products, productIds),
+      cutouts: only(state.photos.cutouts, productIds),
+      backdrops: only(state.photos.backdrops, config.backdrop ? [config.backdrop.publicId] : []),
+      canva: only(
+        state.photos.canva,
+        config.boardMode === "canva" && config.canvaImage ? [config.canvaImage.publicId] : [],
       ),
       media: only(
         state.photos.media,

@@ -1,4 +1,11 @@
-import { categoryTarget, itemTarget, normalizeTvMedia, type TvMedia } from "./tv-media.ts";
+import {
+  categoryTarget,
+  itemTarget,
+  normalizeTvImage,
+  normalizeTvMedia,
+  type TvImage,
+  type TvMedia,
+} from "./tv-media.ts";
 
 /** The three cafe TVs. `minName` keeps product names readable at that size. */
 export const TV_SCREENS = {
@@ -43,7 +50,7 @@ export function tvConfigKey(screen: TvScreenId) {
   return `tv_config:${screen}`;
 }
 
-export const TV_TEMPLATES = ["charcoal", "green", "black"] as const;
+export const TV_TEMPLATES = ["petrol", "charcoal", "green", "black"] as const;
 export const TV_ACCENTS = ["gold", "orange", "green"] as const;
 
 export const TV_NAME_COLORS = ["white", "cream"] as const;
@@ -51,6 +58,12 @@ export const TV_PRICE_COLORS = ["gold", "yellow", "white"] as const;
 export const TV_COLUMN_COUNTS = [2, 3, 4] as const;
 export const TV_PHOTO_SIDES = ["right", "left"] as const;
 
+export const TV_SPIN_DIRECTIONS = ["right", "left"] as const;
+/** Movement of the smoke and light behind the menu. */
+export const TV_SMOKE_SPEEDS = ["still", "slow", "normal", "fast"] as const;
+
+export type TvSpinDirection = (typeof TV_SPIN_DIRECTIONS)[number];
+export type TvSmokeSpeed = (typeof TV_SMOKE_SPEEDS)[number];
 export type TvTemplate = (typeof TV_TEMPLATES)[number];
 export type TvAccent = (typeof TV_ACCENTS)[number];
 export type TvNameColor = (typeof TV_NAME_COLORS)[number];
@@ -60,12 +73,23 @@ export type TvPriceColor = (typeof TV_PRICE_COLORS)[number];
 export const TV_DISPLAY_MODES = ["menu", "slideshow", "both"] as const;
 export type TvDisplayMode = (typeof TV_DISPLAY_MODES)[number];
 
+/** TV 1 can show one finished picture instead of the live menu. */
+export const TV_BOARD_MODES = ["live", "canva"] as const;
+export type TvBoardMode = (typeof TV_BOARD_MODES)[number];
+/** Time for one full turn of a plate on that picture; 0 is off. */
+export const TV_CANVA_SPIN_SECONDS = [0, 60, 120] as const;
+
 export const TV_MENU_SECONDS = { min: 10, max: 900, default: 60 } as const;
 /** How long one promotion stays. */
 export const TV_SLIDE_SECONDS = { min: 5, max: 300, default: 30 } as const;
 
 /** Percentages of the recommended design. */
 export const TV_PERCENT = { min: 80, max: 130, default: 100 } as const;
+
+/** How strongly the smoke or a background image shows. */
+export const TV_STRENGTH = { min: 10, max: 100, default: 60 } as const;
+/** Time for one full turn of a plate. */
+export const TV_SPIN_SECONDS = { min: 15, max: 120, default: 45 } as const;
 
 export interface TvTextSizes {
   heading: number;
@@ -101,7 +125,7 @@ export interface TvConfig {
   /** Relative sizes; together they always fill the screen. */
   textSizes: TvTextSizes;
   photoSize: number;
-  /** Side of the photo beside each heading. */
+  /** Side of the photo column, on TVs with room for one. */
   photoSide: (typeof TV_PHOTO_SIDES)[number];
   showLogo: boolean;
   showDescriptions: boolean;
@@ -115,6 +139,20 @@ export interface TvConfig {
   animate: boolean;
   /** How long an image stays when several share one area. */
   photoSeconds: number;
+  /** Turns the round plates on the photo cards. */
+  spin: boolean;
+  spinSeconds: number;
+  spinDirection: TvSpinDirection;
+  smoke: boolean;
+  smokeSpeed: TvSmokeSpeed;
+  smokeStrength: number;
+  /** Uploaded image behind the menu. */
+  backdrop: TvImage | null;
+  backdropStrength: number;
+  /** Always "live" on TV 2 and TV 3. */
+  boardMode: TvBoardMode;
+  canvaImage: TvImage | null;
+  canvaSpinSeconds: (typeof TV_CANVA_SPIN_SECONDS)[number];
 }
 
 export const TV_PHOTO_SECONDS = { min: 3, max: 60, default: 10 } as const;
@@ -130,7 +168,7 @@ export function defaultTvConfig(screen: TvScreenId): TvConfig {
     categorySlugs: [...categorySlugs],
     itemOrder: [],
     hiddenItemIds: [],
-    template: "charcoal",
+    template: "petrol",
     accent: "green",
     nameColor: "white",
     priceColor: "gold",
@@ -151,6 +189,17 @@ export function defaultTvConfig(screen: TvScreenId): TvConfig {
     media: [],
     animate: true,
     photoSeconds: TV_PHOTO_SECONDS.default,
+    spin: true,
+    spinSeconds: TV_SPIN_SECONDS.default,
+    spinDirection: "right",
+    smoke: true,
+    smokeSpeed: "normal",
+    smokeStrength: 85,
+    backdrop: null,
+    backdropStrength: TV_STRENGTH.default,
+    boardMode: "live",
+    canvaImage: null,
+    canvaSpinSeconds: 120,
   };
 }
 
@@ -187,6 +236,8 @@ export function normalizeTvConfig(value: unknown, screen: TvScreenId): TvConfig 
   const input = value as Record<string, unknown>;
   const sizes = (input.textSizes ?? {}) as Record<string, unknown>;
   const widths = Array.isArray(input.columnWidths) ? input.columnWidths : [];
+  // Settings saved before the petrol design have no smoke; charcoal was only their default.
+  const isOldDefault = input.smoke === undefined && input.template === "charcoal";
 
   return {
     schemaVersion: 1,
@@ -198,7 +249,9 @@ export function normalizeTvConfig(value: unknown, screen: TvScreenId): TvConfig 
       : defaults.categorySlugs,
     itemOrder: keyList(input.itemOrder),
     hiddenItemIds: keyList(input.hiddenItemIds),
-    template: pick(TV_TEMPLATES, input.template, defaults.template),
+    template: isOldDefault
+      ? defaults.template
+      : pick(TV_TEMPLATES, input.template, defaults.template),
     accent: pick(TV_ACCENTS, input.accent, defaults.accent),
     nameColor: pick(TV_NAME_COLORS, input.nameColor, defaults.nameColor),
     priceColor: pick(TV_PRICE_COLORS, input.priceColor, defaults.priceColor),
@@ -219,6 +272,21 @@ export function normalizeTvConfig(value: unknown, screen: TvScreenId): TvConfig 
     media: normalizeTvMedia(input.media),
     animate: booleanOr(input.animate, defaults.animate),
     photoSeconds: numberOr(input.photoSeconds, TV_PHOTO_SECONDS),
+    spin: booleanOr(input.spin, defaults.spin),
+    spinSeconds: numberOr(input.spinSeconds, TV_SPIN_SECONDS),
+    spinDirection: pick(TV_SPIN_DIRECTIONS, input.spinDirection, defaults.spinDirection),
+    smoke: booleanOr(input.smoke, defaults.smoke),
+    smokeSpeed: pick(TV_SMOKE_SPEEDS, input.smokeSpeed, defaults.smokeSpeed),
+    smokeStrength: numberOr(input.smokeStrength, { ...TV_STRENGTH, default: defaults.smokeStrength }),
+    backdrop: normalizeTvImage(input.backdrop),
+    backdropStrength: numberOr(input.backdropStrength, TV_STRENGTH),
+    boardMode: screen === "1" ? pick(TV_BOARD_MODES, input.boardMode, defaults.boardMode) : "live",
+    canvaImage: screen === "1" ? normalizeTvImage(input.canvaImage) : null,
+    canvaSpinSeconds: pick(
+      TV_CANVA_SPIN_SECONDS,
+      input.canvaSpinSeconds,
+      defaults.canvaSpinSeconds,
+    ),
   };
 }
 
@@ -233,7 +301,9 @@ export function parseTvConfig(value: string | null | undefined, screen: TvScreen
 
 /** The recommended design, keeping this TV's products, uploaded images and display mode. */
 export function resetTvDesign(config: TvConfig, screen: TvScreenId): TvConfig {
-  const { displayMode, menuSeconds, categorySlugs, itemOrder, hiddenItemIds, media } = config;
+  const { displayMode, menuSeconds, categorySlugs, itemOrder, hiddenItemIds, media, backdrop } =
+    config;
+  const { boardMode, canvaImage, canvaSpinSeconds } = config;
   return {
     ...defaultTvConfig(screen),
     displayMode,
@@ -242,6 +312,10 @@ export function resetTvDesign(config: TvConfig, screen: TvScreenId): TvConfig {
     itemOrder,
     hiddenItemIds,
     media,
+    backdrop,
+    boardMode,
+    canvaImage,
+    canvaSpinSeconds,
   };
 }
 

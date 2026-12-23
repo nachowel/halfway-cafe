@@ -1,14 +1,14 @@
 "use client";
 
 import { LayoutPanelLeft, Maximize2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ComponentProps } from "react";
 
 import { saveTvSettings } from "@/app/admin/tv-menu/actions";
 import TvPlayer from "@/components/tv/TvPlayer";
 import TvPromotionStage from "@/components/tv/TvPromotionStage";
-import TvStage from "@/components/tv/TvStage";
 import type { QrMenuCategory } from "@/lib/qr-menu-data";
 import { buildTvBoard, getBoardItemIds } from "@/lib/tv/tv-board";
+import { getTvCanvaView } from "@/lib/tv/tv-canva";
 import {
   TV_SCREENS,
   TV_SCREEN_IDS,
@@ -25,6 +25,8 @@ import {
   getTvTurns,
   type TvPromotion,
 } from "@/lib/tv/tv-promotions";
+import { checkTvRoom } from "@/lib/tv/tv-room";
+import TvCanvaPanel from "./TvCanvaPanel";
 import TvContentPanel from "./TvContentPanel";
 import TvDesignPanel from "./TvDesignPanel";
 import TvMediaPanel from "./TvMediaPanel";
@@ -36,6 +38,7 @@ const PREVIEWS = [
   { kind: "wall", label: "See all three TVs together", Icon: LayoutPanelLeft },
   { kind: "tv", label: "Enlarge the preview", Icon: Maximize2 },
 ] as const;
+const NO_PROMOTIONS: ComponentProps<typeof TvPlayer>["promotions"] = [];
 const PREVIEW_DELAY_MS = 10_000;
 const LEAVE_WARNING = "You have unsaved TV changes. Leave without saving?";
 
@@ -104,23 +107,31 @@ export default function TvMenuManager({
       TV_SCREEN_IDS.map((id) => ({
         id,
         board: buildTvBoard(id, categories, photos, drafts[id]),
+        canva: getTvCanvaView(drafts[id], photos),
       })),
     [categories, photos, drafts],
   );
-  const board = boards.find((entry) => entry.id === screen)?.board ?? null;
+  const { board = null, canva = null } = boards.find((entry) => entry.id === screen) ?? {};
   const config = drafts[screen];
   const dirty =
     JSON.stringify([drafts, promotions, alternate]) !==
     JSON.stringify([saved, savedPromotions, savedAlternate]);
 
-  const shownIds = new Set(boards.flatMap((entry) => getBoardItemIds(entry.board)));
+  const shownIds = new Set(
+    boards.flatMap((entry) => (entry.canva ? [] : getBoardItemIds(entry.board))),
+  );
   const products = categories.flatMap((category) => category.products);
   const missing = products.filter((product) => !shownIds.has(product.id));
-  const problem = boards.flatMap((entry) => {
-    if (!entry.board) return [`TV ${entry.id} is empty.`];
-    const names = entry.board.omitted.map((category) => category.name).join(", ");
-    return names ? [`TV ${entry.id} has no room for ${names}. Try smaller text or photos, other columns, or fewer products.`] : [];
-  })[0];
+  /** Categories that only the live menu of TV 1 would show. */
+  const uncovered = boards.some((entry) => entry.canva)
+    ? categories.filter(
+        (category) =>
+          category.products.length > 0 && category.products.every(({ id }) => !shownIds.has(id)),
+      )
+    : [];
+  const { problem, warning } = checkTvRoom(
+    boards.map(({ id, board }) => ({ id, board, boardMode: drafts[id].boardMode })),
+  );
 
   useLeaveWarning(dirty);
 
@@ -212,7 +223,9 @@ export default function TvMenuManager({
     }
   }
 
-  const stage = { board, config, logoSrc };
+  const backdropOf = ({ backdrop }: TvConfig) =>
+    (backdrop && photos.backdrops?.[backdrop.publicId]) ?? null;
+  const stage = { backdropSrc: backdropOf(config), board, canva, config, logoSrc };
   const status =
     problem ?? message?.text ?? (dirty ? "Unsaved changes. The TVs have not changed." : "");
 
@@ -245,7 +258,10 @@ export default function TvMenuManager({
               >
                 TV {entry.id}{" "}
                 <span className="block text-xs font-normal">
-                  {TV_SCREENS[entry.id].inches} inch · {getBoardItemIds(entry.board).length} items
+                  {TV_SCREENS[entry.id].inches} inch ·{" "}
+                  {entry.canva
+                    ? "Canva menu"
+                    : `${getBoardItemIds(entry.board).length} items`}
                 </span>
               </button>
             ))}
@@ -270,13 +286,49 @@ export default function TvMenuManager({
               {editedView ? (
                 <TvPromotionStage promotion={editedView} logoSrc={logoSrc} />
               ) : (
-                <TvStage {...stage} />
+                <TvPlayer {...stage} promotions={NO_PROMOTIONS} />
               )}
             </TvPreview>
           </div>
         </div>
 
         <div className="min-w-0 xl:order-1">
+          {screen === "1" ? (
+            <TvCanvaPanel
+              config={config}
+              onUploaded={(image, urls) => {
+                setPhotos((current) => ({
+                  ...current,
+                  canva: { ...current.canva, [image.publicId]: urls },
+                }));
+                updateScreen("1", { canvaImage: image });
+              }}
+              shown={canva !== null}
+              update={update}
+            />
+          ) : null}
+
+          {uncovered.length > 0 ? (
+            <div
+              role="note"
+              className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-neutral-900"
+            >
+              <p className="font-semibold">
+                {uncovered.some(({ slug }) => slug === "lunch")
+                  ? "Lunch is not on any TV while TV 1 shows the Canva menu"
+                  : "TV 1 shows the Canva menu instead of the live one"}
+              </p>
+              <p className="mt-2">
+                These categories are on no TV unless they are in your picture:{" "}
+                {uncovered.map(({ name }) => name).join(", ")}. To keep one, move it to TV 2 or TV
+                3 under Content.
+              </p>
+              <p className="mt-2">
+                Prices in the picture do not follow the website. Upload a new picture when a price
+                changes.
+              </p>
+            </div>
+          ) : null}
           {missing.length > 0 ? (
             <details className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-neutral-900">
               <summary className="cursor-pointer font-semibold">
@@ -321,7 +373,7 @@ export default function TvMenuManager({
               board={board}
               categories={categories}
               config={config}
-              mediaUrls={photos.media}
+              photos={photos}
               onUploaded={addImage}
               update={update}
             />
@@ -357,7 +409,16 @@ export default function TvMenuManager({
             />
           ) : (
             <TvDesignPanel
+              backdropSrc={stage.backdropSrc}
               config={config}
+              onBackdrop={(image, src) => {
+                setPhotos((current) => ({
+                  ...current,
+                  backdrops: { ...current.backdrops, [image.publicId]: src },
+                }));
+                // The TV that was open when the upload began.
+                updateScreen(screen, { backdrop: image });
+              }}
               onReset={() => update(resetTvDesign(config, screen))}
               update={update}
             />
@@ -366,6 +427,11 @@ export default function TvMenuManager({
       </div>
 
       <div className="sticky bottom-0 z-30 -mx-4 -mb-6 mt-6 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 border-t border-neutral-200 bg-white px-4 py-3 md:-mx-8 md:-mb-8 md:px-8">
+        {warning ? (
+          <p role="note" className="basis-full text-sm text-amber-800">
+            {warning}
+          </p>
+        ) : null}
         <p
           role="status"
           className={`min-w-0 flex-1 text-sm ${status ? "basis-60" : ""} ${
@@ -413,7 +479,9 @@ export default function TvMenuManager({
             inches: TV_SCREENS[entry.id].inches,
             preview: {
               ...stage,
+              backdropSrc: backdropOf(drafts[entry.id]),
               board: entry.board,
+              canva: entry.canva,
               config: drafts[entry.id],
               fontClassName,
               promotions: slides[entry.id],

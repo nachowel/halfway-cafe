@@ -2,10 +2,12 @@ import { createHash } from "node:crypto";
 
 import { hasHalfwayAdminClaim, type AuthClaimSubject } from "../admin-auth-core.ts";
 import { signCloudinaryDeliveryPath } from "../public-image-core.ts";
+import { TV_CANVA_PLATES, TV_CANVA_PLATE_SIZE, TV_CANVA_SIZE } from "./tv-canva.ts";
 import {
   TV_MEDIA_FORMATS,
   isTvMediaFormat,
   isTvMediaPublicId,
+  type TvCanvaUrls,
   type TvMedia,
   type TvMediaUrl,
 } from "./tv-media.ts";
@@ -27,7 +29,7 @@ export type TvUploadTicketResult =
 
 export type TvUploadCheckResult =
   /** `large` is for a full-screen promotion. */
-  | { ok: true; url: TvMediaUrl; large: TvMediaUrl }
+  | { ok: true; url: TvMediaUrl; large: TvMediaUrl; backdrop: string; canva: TvCanvaUrls }
   | { ok: false; error: string };
 
 type StoredImage = Pick<TvMedia, "publicId" | "version" | "format">;
@@ -36,6 +38,7 @@ type StoredImage = Pick<TvMedia, "publicId" | "version" | "format">;
 const BOARD_WIDTH = 640;
 /** A promotion photo fills about half the screen, or all of it. */
 export const TV_PROMOTION_IMAGE_WIDTH = 1280;
+export const TV_BACKDROP_WIDTH = 1920;
 
 function signParameters(parameters: Record<string, string>, apiSecret: string) {
   const serialized = Object.keys(parameters)
@@ -45,16 +48,42 @@ function signParameters(parameters: Record<string, string>, apiSecret: string) {
   return createHash("sha1").update(`${serialized}${apiSecret}`).digest("hex");
 }
 
-export function getTvMediaUrl(
+type DeliveryKeys = Pick<CloudinaryKeys, "cloudName" | "apiSecret">;
+
+function deliverWith(
   { publicId, version, format }: StoredImage,
-  { cloudName, apiSecret }: Pick<CloudinaryKeys, "cloudName" | "apiSecret">,
-  maxWidth = BOARD_WIDTH,
-): TvMediaUrl {
-  const deliver = (transformation: string) => {
+  { cloudName, apiSecret }: DeliveryKeys,
+) {
+  return (transformation: string) => {
     const path = `${transformation}/v${version}/${publicId}.${format}`;
     const signature = signCloudinaryDeliveryPath(path, apiSecret);
     return `https://res.cloudinary.com/${cloudName}/image/upload/s--${signature}--/${path}`;
   };
+}
+
+/**
+ * The whole picture at its own 3840 pixels, and each plate as a small file, so
+ * the TV never draws the large picture more than once. 4:4:4 keeps the edges of
+ * coloured text sharp.
+ */
+export function getTvCanvaUrls(image: StoredImage, keys: DeliveryKeys): TvCanvaUrls {
+  const deliver = deliverWith(image, keys);
+  const quality = "q_90:444/f_jpg";
+  const side = TV_CANVA_PLATE_SIZE;
+  return {
+    image: deliver(`c_limit,w_${TV_CANVA_SIZE.width}/${quality}`),
+    plates: TV_CANVA_PLATES.map(({ left, top }) =>
+      deliver(`c_crop,g_north_west,h_${side},w_${side},x_${left},y_${top}/${quality}`),
+    ),
+  };
+}
+
+export function getTvMediaUrl(
+  image: StoredImage,
+  keys: DeliveryKeys,
+  maxWidth = BOARD_WIDTH,
+): TvMediaUrl {
+  const deliver = deliverWith(image, keys);
   const size = `c_limit,w_${maxWidth}/q_auto`;
   return {
     src: deliver(`${size}/f_webp,fl_awebp`),
@@ -137,5 +166,7 @@ export async function checkTvUpload({
     ok: true,
     url: getTvMediaUrl(image, keys),
     large: getTvMediaUrl(image, keys, TV_PROMOTION_IMAGE_WIDTH),
+    backdrop: getTvMediaUrl(image, keys, TV_BACKDROP_WIDTH).still,
+    canva: getTvCanvaUrls(image, keys),
   };
 }

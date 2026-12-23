@@ -12,44 +12,47 @@ import {
   type TvConfig,
   type TvScreenId,
 } from "./tv-config.ts";
-import { categoryTarget, itemTarget, type TvPhotos } from "./tv-media.ts";
+import { categoryTarget, itemTarget, type TvPhoto, type TvPhotos } from "./tv-media.ts";
+import { SAFETY, headingWidth, lineWidths, textWidth } from "./tv-text.ts";
 
 /*
  * One fixed 1920x1080 board per TV: nothing pages, rotates or scrolls. Whole
  * categories are packed into equal columns with the largest text that fits.
+ * Photos never decide where text goes: they fill the space beside it.
  * Whatever cannot fit at a readable size is reported in `omitted`.
  */
 
 export const TV_BOARD = {
-  header: 60,
-  paddingX: 28,
-  paddingTop: 14,
-  paddingBottom: 16,
-  columnGap: 40,
+  header: 66,
+  paddingX: 26,
+  paddingTop: 6,
+  paddingBottom: 10,
+  columnGap: 36,
   cardGap: 12,
-  cardPadding: 10,
-  cardPhotoGap: 10,
-  cardsHeadingMargin: 6,
-  cardsMargin: 14,
-  leaderBefore: 12,
-  leaderAfter: 6,
-  headingGap: 12,
+  cardPadding: 12,
+  cardsMargin: 10,
+  /** Between text and a photo beside it. */
+  photoGap: 10,
 } as const;
 
 const CONTENT_WIDTH = 1920 - TV_BOARD.paddingX * 2;
 const CONTENT_HEIGHT =
   1080 - TV_BOARD.header - TV_BOARD.paddingTop - TV_BOARD.paddingBottom;
 const MAX_CARDS = 7;
-const MAX_NAME = 42;
+const MAX_NAME = 44;
 
-// Text estimates lean high so text shrinks rather than clips.
-const NAME_EM = 0.52;
-const DESCRIPTION_EM = 0.48;
-const HEADING_EM = 0.56;
 const PHOTOS_PER_SLOT = 3;
-const STRIP_MIN = 130;
+/** Width divided by height, for photos whose real shape is not known here. */
+const PHOTO_RATIO = 1.35;
+const STRIP_MIN = 110;
 const STRIP_MAX = 190;
 const STRIP_SLOTS = 3;
+const MAX_SPOTS = 3;
+/** Share of a column that descriptions may use before photos get the rest. */
+const DESCRIPTION_PART = 0.73;
+const RAIL_MAX_SLOTS = 5;
+/** Part of a round plate image that is not transparent edge. */
+const PLATE_PART = 0.91;
 /** Stops the search for the best arrangement; the best one found is used. */
 const MAX_STEPS = 20_000;
 
@@ -61,10 +64,20 @@ export interface TvBoardItem {
 }
 
 export interface TvBoardCard extends TvBoardItem {
-  photo: string | null;
+  photo: TvPhoto | null;
 }
 
 export type TvPriceLabel = NonNullable<QrMenuPriceOption["label"]>;
+
+/** Position from the top left corner of its category, in design pixels. */
+export interface TvPhotoSpot {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Photos that take turns here. */
+  photos: TvPhoto[];
+}
 
 export interface TvBoardBlock {
   slug: string;
@@ -75,23 +88,33 @@ export interface TvBoardBlock {
   priceLabels: TvPriceLabel[];
   /** One list, or two side by side when every name is short. */
   lists: TvBoardItem[][];
-  /** Photos that take turns beside the heading. */
-  photos: string[];
-  /** Photos left over for a strip under the text. */
-  sparePhotos: string[];
+  /** Photos for the first spot, which take turns. */
+  photos: TvPhoto[];
+  /** Photos left over for the other places. */
+  sparePhotos: TvPhoto[];
+  /** Height of the heading row, larger when the photo needs it. */
+  headingBox: number;
+  /** Photos in free space beside the text, largest first. */
+  spots: TvPhotoSpot[];
+  /** Photos in a column of their own, one group per frame. */
+  rail: TvPhoto[][];
 }
 
 export interface TvBoardColumn {
   blocks: TvBoardBlock[];
   /** Extra space per row, in design pixels. */
   rowSpread: number;
+  /** Extra space between categories, in design pixels. */
+  gapSpread: number;
+  /** Width of the text, when photos have a column of their own beside it. */
+  listWidth: number | null;
   /** Small photos in space the text does not need. */
-  strip: { height: number; slots: string[][] } | null;
+  strip: { height: number; slots: TvPhoto[][] } | null;
 }
 
 export interface TvBoard {
   cards: TvBoardCard[];
-  /** Shown above the cards when they are all set breakfasts. */
+  /** Shown in the header when the cards are all set breakfasts. */
   cardsHeading: { name: string; note: string } | null;
   columns: TvBoardColumn[];
   /** Column widths in design pixels. */
@@ -114,22 +137,26 @@ function getMetrics(base: number, { textSizes, photoSize }: Sizing) {
   return {
     name: px(name),
     price: px(price),
-    nameLine: px(1.18 * Math.max(name, price)),
+    nameLine: px(1.16 * Math.max(name, price)),
     description: px(0.76 * description),
-    descriptionLine: px(0.92 * description),
-    heading: px(1.42 * heading),
-    headingBox: px(Math.max(1.95 * photo, 1.6 * heading)),
-    headingMargin: px(0.2),
-    headingPhoto: px(3.7 * photo),
-    headingPhotoHeight: px(1.95 * photo),
-    noteBox: px(description),
-    rowPadding: px(0.24),
-    priceColumn: px(3.3 * price),
+    descriptionLine: px(0.88 * description),
+    heading: px(1.62 * heading),
+    headingBox: px(1.58 * heading),
+    headingMargin: px(0.12),
+    noteBox: px(0.96 * description),
+    rowPadding: px(0.16),
+    priceColumn: px(2.95 * price),
     // Wide enough for the word "Sandwich" above the prices.
-    tablePriceColumn: px(3.5 * Math.max(price, description)),
+    tablePriceColumn: px(3.1 * Math.max(price, description)),
     tableLabelBox: px(description),
     listGap: px(1),
-    blockGap: px(0.7),
+    blockGap: px(0.6),
+    /** Smallest useful photo, and the largest beside a list. */
+    photoMinWidth: px(3.5 * photo),
+    photoMinHeight: px(2.6 * photo),
+    photoMaxWidth: px(10.5 * photo),
+    /** Space kept between the longest name and its price. */
+    leader: px(1),
   };
 }
 
@@ -226,16 +253,20 @@ function toItem(product: QrMenuProduct, slug: string, showDescription: boolean):
 type PhotoSource = ReturnType<typeof createPhotoSource>;
 
 /** Uploaded images come before website photos, for a product or a category. */
-function createPhotoSource({ products, media }: TvPhotos, config: TvConfig) {
-  const uploaded = (target: string) =>
+function createPhotoSource({ products, media, cutouts = {} }: TvPhotos, config: TvConfig) {
+  const uploaded = (target: string): TvPhoto[] =>
     config.media
       .filter((entry) => entry.target === target)
-      .flatMap(({ publicId }) => media[publicId] ?? [])
-      .map((url) => (config.animate ? url.src : url.still));
+      .flatMap(({ publicId, shape }) => {
+        const url = media[publicId];
+        return url ? [{ src: config.animate ? url.src : url.still, shape }] : [];
+      });
+  const website = (id: string): TvPhoto | null =>
+    cutouts[id] ?? (products[id] ? { src: products[id], shape: "photo" } : null);
   return {
     category: (slug: string) => uploaded(categoryTarget(slug)),
     uploadedItem: (id: string) => uploaded(itemTarget(id)).slice(0, 1),
-    item: (id: string) => uploaded(itemTarget(id))[0] ?? products[id] ?? null,
+    item: (id: string) => uploaded(itemTarget(id))[0] ?? website(id),
   };
 }
 
@@ -247,13 +278,20 @@ function toBlock(
   const shared =
     products.length > 1 && products.every((item) => item.description === products[0].description);
   const items = products.map((product) => toItem(product, slug, showDescriptions && !shared));
-  const unique = (photos: string[]) => Array.from(new Set(photos));
+  const unique = (photos: TvPhoto[]) =>
+    photos.filter(({ src }, index) => photos.findIndex((photo) => photo.src === src) === index);
   const chosen = unique([
     ...source.category(slug),
     ...products.flatMap(({ id }) => source.uploadedItem(id)),
   ]);
-  const others = unique(products.flatMap(({ id }) => source.item(id) ?? [])).filter(
-    (photo) => !chosen.includes(photo),
+  const website = unique(products.flatMap(({ id }) => source.item(id) ?? [])).filter(
+    ({ src }) => !chosen.some((photo) => photo.src === src),
+  );
+  // Photos in a white frame look out of place next to ones without a background.
+  const frameless = website.filter(({ shape }) => shape !== "photo");
+  // The cafe's own photos come first.
+  const others = [...(frameless.length > 0 ? frameless : website)].sort(
+    (a, b) => Number(b.own ?? false) - Number(a.own ?? false),
   );
   // Images chosen by the admin are not mixed with website photos beside the heading.
   const heading = (chosen.length > 0 ? chosen : others).slice(0, PHOTOS_PER_SLOT);
@@ -268,6 +306,9 @@ function toBlock(
     lists: [items],
     photos: heading,
     sparePhotos: [...chosen, ...others].filter((photo) => !heading.includes(photo)),
+    headingBox: 0,
+    spots: [],
+    rail: [],
   };
 }
 
@@ -275,73 +316,207 @@ function sum(values: number[]) {
   return values.reduce((total, value) => total + value, 0);
 }
 
-/** Wraps whole words, as the browser does. */
-export function lineCount(text: string, characterWidth: number, width: number) {
-  let lines = 1;
-  let used = 0;
-  for (const word of text.split(/\s+/)) {
-    const wordWidth = word.length * characterWidth;
-    if (used > 0 && used + characterWidth + wordWidth > width) {
-      lines += 1;
-      used = 0;
-    }
-    used += (used > 0 ? characterWidth : 0) + wordWidth;
-  }
-  return lines;
-}
-
 interface PlacedBlock {
   block: TvBoardBlock;
   rows: number;
   height: number;
+  /** Width the text needs to keep each price near its name. */
+  listWidth: number;
+}
+
+/** One line of text, and the free space to the right of it. */
+interface Line {
+  height: number;
+  left: number;
+  right: number;
+}
+
+const getPrice = (item: TvBoardItem) => `£${item.prices[0]?.value.toFixed(2)}`;
+
+function pricesWidth(block: TvBoardBlock, m: TvBoardMetrics) {
+  return block.priceLabels.length * m.tablePriceColumn || m.priceColumn;
+}
+
+/**
+ * The block as lines from top to bottom. `wrapSlack` is 1 to reserve height,
+ * where one line too many is harmless.
+ */
+function getLines(
+  block: TvBoardBlock,
+  m: TvBoardMetrics,
+  width: number,
+  spread: number,
+  wrapSlack = 1,
+): Line[] {
+  const table = block.priceLabels.length > 0;
+  const nameSpace = width - pricesWidth(block, m) - m.leader / 2;
+  const itemLines = (item: TvBoardItem): Line[] => {
+    const padding = (m.rowPadding + spread) / 2;
+    const price = table ? pricesWidth(block, m) : textWidth(getPrice(item), m.price);
+    const names = lineWidths(item.name, m.name, nameSpace * wrapSlack).map((left, index) => ({
+      height: m.nameLine + (index === 0 ? padding : 0),
+      left,
+      right: index === 0 ? width - price : width,
+    }));
+    const descriptions = item.description
+      ? lineWidths(item.description, m.description, width * wrapSlack).map((left) => ({
+          height: m.descriptionLine,
+          left,
+          right: width,
+        }))
+      : [];
+    const all = [...names, ...descriptions];
+    all[all.length - 1].height += padding;
+    return all;
+  };
+  return [
+    {
+      height: block.headingBox + m.headingMargin,
+      left: headingWidth(block.name, m.heading),
+      right: width,
+    },
+    ...(block.note
+      ? [{ height: m.noteBox, left: textWidth(block.note, m.description), right: width }]
+      : []),
+    ...(table
+      ? [{ height: m.tableLabelBox, left: 0, right: width - pricesWidth(block, m) }]
+      : []),
+    ...(block.lists.length > 1
+      ? block.lists[0].map(() => ({
+          height: m.nameLine + m.rowPadding + spread,
+          left: width,
+          right: width,
+        }))
+      : block.lists[0].flatMap(itemLines)),
+  ];
+}
+
+/**
+ * The lines as the browser is expected to wrap them, for placing photos. With
+ * the safety margin a name that just fits would count as two short lines, and
+ * a photo would then cover its end.
+ */
+function getVisibleLines(block: TvBoardBlock, m: TvBoardMetrics, width: number, spread: number) {
+  return getLines(block, m, width, spread, SAFETY);
+}
+
+type Spot = Omit<TvPhotoSpot, "photos">;
+
+/** The largest photo that fits beside the text without touching it or another photo. */
+function findSpot(lines: Line[], m: TvBoardMetrics, width: number, taken: Spot[] = []) {
+  const maxWidth = Math.min(m.photoMaxWidth, width * 0.55);
+  let best: Spot | null = null;
+  let top = 0;
+  lines.forEach((_, first) => {
+    let height = 0;
+    let left = 0;
+    let right = width;
+    for (const line of lines.slice(first)) {
+      const lineTop = top + height;
+      const overlaps = (spot: Spot) =>
+        lineTop < spot.y + spot.height && lineTop + line.height > spot.y;
+      if (taken.some(overlaps)) break;
+      height += line.height;
+      left = Math.max(left, line.left + TV_BOARD.photoGap);
+      right = Math.min(right, line.right < width ? line.right - TV_BOARD.photoGap : width);
+      const photoWidth = Math.min(right - left, height * PHOTO_RATIO, maxWidth);
+      if (photoWidth < m.photoMinWidth || height < m.photoMinHeight) continue;
+      if (best && photoWidth <= best.width) continue;
+      const photoHeight = photoWidth / PHOTO_RATIO;
+      best = {
+        // Beside a heading it stays at the edge; among the rows it takes the middle.
+        x: Math.round(first === 0 ? right - photoWidth : left + (right - left - photoWidth) / 2),
+        y: Math.round(top + (height - photoHeight) / 2),
+        width: Math.round(photoWidth),
+        height: Math.round(photoHeight),
+      };
+    }
+    top += lines[first].height;
+  });
+  return best as Spot | null;
+}
+
+/** One photo in each free space, so a list with many short names has several. */
+function placePhotos(
+  block: TvBoardBlock,
+  spare: TvPhoto[],
+  lines: Line[],
+  m: TvBoardMetrics,
+  width: number,
+) {
+  if (block.photos.length === 0) return [];
+  const spots: Spot[] = [];
+  while (spots.length < Math.min(MAX_SPOTS, spare.length + 1)) {
+    const spot = findSpot(lines, m, width, spots);
+    if (!spot) break;
+    spots.push(spot);
+  }
+  const others = dealPhotos(spare, spots.length - 1);
+  return spots.map((spot, index) => ({
+    ...spot,
+    photos: index === 0 ? block.photos : others[index - 1],
+  }));
 }
 
 function placeBlock(block: TvBoardBlock, m: TvBoardMetrics, width: number): PlacedBlock {
   const items = block.lists.flat();
-  const priceColumns = block.priceLabels.length;
-  const leader = TV_BOARD.leaderBefore + TV_BOARD.leaderAfter;
-  const nameWidth =
-    width - leader - (priceColumns ? priceColumns * m.tablePriceColumn : m.priceColumn);
-  const nameLines = (text: string, available: number) =>
-    lineCount(text, m.name * NAME_EM, available);
+  const prices = pricesWidth(block, m);
+  const widest = (texts: string[], size: number) =>
+    Math.max(0, ...texts.map((text) => textWidth(text, size)));
+  const nameWidth = widest(items.map((item) => item.name), m.name);
+  const listWidth = Math.min(
+    width,
+    Math.ceil(
+      Math.max(
+        nameWidth + m.leader + prices,
+        headingWidth(block.name, m.heading),
+        textWidth(block.note, m.description),
+        Math.min(widest(items.map((item) => item.description), m.description), width * DESCRIPTION_PART),
+      ),
+    ),
+  );
+  const hasRail = width - listWidth >= getRailWidth(m);
 
   const half = Math.ceil(items.length / 2);
-  const halfNameWidth = (width - m.listGap) / 2 - leader - m.priceColumn;
   const twoLists =
-    priceColumns === 0 &&
+    !hasRail &&
+    block.priceLabels.length === 0 &&
     items.length > 5 &&
-    items.every((item) => !item.description && nameLines(item.name, halfNameWidth) === 1) &&
-    items.every((item) => item.name.length * m.name * NAME_EM <= halfNameWidth);
+    items.every((item) => !item.description) &&
+    nameWidth + m.leader / 2 + prices <= (width - m.listGap) / 2;
 
-  // A long heading keeps its words and gives up the photo beside it.
-  const headingWidth = block.name.length * m.heading * HEADING_EM;
-  const roomForPhoto = headingWidth + TV_BOARD.headingGap + m.headingPhoto <= width;
-
-  const lists = twoLists ? [items.slice(0, half), items.slice(half)] : [items];
-  const rowHeight = (item: TvBoardItem) =>
-    m.rowPadding +
-    (twoLists ? 1 : nameLines(item.name, nameWidth)) * m.nameLine +
-    (item.description
-      ? lineCount(item.description, m.description * DESCRIPTION_EM, width) * m.descriptionLine
-      : 0);
+  // Descriptions wrap in the narrower width, so a photo column never adds height.
+  const textSpace = hasRail ? listWidth : width;
+  const placed = {
+    ...block,
+    lists: twoLists ? [items.slice(0, half), items.slice(half)] : [items],
+    headingBox: m.headingBox,
+  };
+  if (!hasRail && placed.photos.length > 0) {
+    if (!findSpot(getVisibleLines(placed, m, width, 0), m, width)) {
+      // No free space: the heading row grows, unless the heading is too long.
+      const beside = width - headingWidth(block.name, m.heading) - TV_BOARD.photoGap;
+      if (beside >= m.photoMinWidth) placed.headingBox = m.photoMinHeight;
+      else placed.photos = [];
+    }
+  }
 
   // A word cannot wrap, so a column narrower than one never fits.
-  const longestWord = Math.max(
-    ...items.flatMap((item) => item.name.split(/\s+/).map((word) => word.length)),
-  );
-  const wordFits = longestWord * m.name * NAME_EM <= nameWidth;
-
+  const longestWord = widest(items.flatMap((item) => item.name.split(/\s+/)), m.name);
+  const wordFits = longestWord <= width - prices - m.leader / 2;
   return {
-    block: { ...block, lists, photos: roomForPhoto ? block.photos : [] },
-    rows: lists[0].length,
+    block: placed,
+    rows: placed.lists[0].length,
+    listWidth,
     height: wordFits
-      ? m.headingBox +
-        m.headingMargin +
-        (block.note ? m.noteBox : 0) +
-        (priceColumns > 0 ? m.tableLabelBox : 0) +
-        sum(lists[0].map(rowHeight))
+      ? sum(getLines(placed, m, textSpace, 0).map((line) => line.height))
       : Number.POSITIVE_INFINITY,
   };
+}
+
+/** Narrowest column worth giving to photos. */
+function getRailWidth(m: TvBoardMetrics) {
+  return m.photoMinWidth * 1.25 + TV_BOARD.photoGap * 2;
 }
 
 /**
@@ -427,40 +602,41 @@ function arrange(blocks: TvBoardBlock[], height: number, minName: number, config
 
 /** Sizes of the photo cards, which keep the same height whatever else fits. */
 function getCardMetrics(count: number, { textSizes, photoSize }: Sizing) {
-  const inner =
-    (CONTENT_WIDTH - TV_BOARD.cardGap * (count - 1)) / Math.max(count, 1) -
-    TV_BOARD.cardPadding * 2;
-  const cardPrice = Math.round(0.38 * textSizes.price);
+  const width = (CONTENT_WIDTH - TV_BOARD.cardGap * (count - 1)) / Math.max(count, 1);
+  const cardPhoto = Math.round(Math.min(2.1 * photoSize, width * 0.96));
+  const cardPhotoArea = Math.round(cardPhoto * PLATE_PART);
+  const cardPrice = Math.round(0.41 * textSizes.price);
+  const cardName = Math.round(0.36 * textSizes.name);
   return {
-    cardInner: inner,
-    cardName: Math.round(0.3 * textSizes.name),
+    cardInner: width - TV_BOARD.cardPadding * 2,
+    cardName,
     cardPrice,
-    cardDescription: Math.round(0.18 * textSizes.description),
-    cardDescriptionLine: Math.round(0.21 * textSizes.description),
-    // Leaves room for a price such as £10.90 beside the photo.
-    cardPhoto: Math.round(
-      Math.min(1.04 * photoSize, inner - TV_BOARD.cardPhotoGap - cardPrice * 2.75),
-    ),
-    cardsHeading: Math.round(0.34 * textSizes.heading),
-    cardsHeadingBox: Math.round(0.42 * textSizes.heading),
-    cardsNote: Math.round(0.2 * textSizes.description),
+    cardLine: Math.round(Math.max(cardPrice, cardName) * 1.08),
+    cardDescription: Math.round(0.2 * textSizes.description),
+    cardDescriptionLine: Math.round(0.225 * textSizes.description),
+    cardPhoto,
+    cardPhotoArea,
+    /** The plate stands out above its card by this much. */
+    cardOverhang: Math.round(cardPhotoArea * 0.46),
+    cardsHeading: Math.round(0.5 * textSizes.heading),
+    cardsNote: Math.round(0.23 * textSizes.description),
   };
 }
 
 export type TvCardMetrics = ReturnType<typeof getCardMetrics>;
 
-function cardsHeight(cards: TvBoardCard[], hasHeading: boolean, m: TvCardMetrics) {
+function cardsHeight(cards: TvBoardCard[], m: TvCardMetrics) {
   if (cards.length === 0) return 0;
   const lines = Math.max(
-    ...cards.map((card) =>
-      card.description ? lineCount(card.description, m.cardDescription * DESCRIPTION_EM, m.cardInner) : 0,
+    ...cards.map(({ description }) =>
+      description ? lineWidths(description, m.cardDescription, m.cardInner).length : 0,
     ),
   );
   return (
-    (hasHeading ? m.cardsHeadingBox + TV_BOARD.cardsHeadingMargin : 0) +
-    TV_BOARD.cardPadding * 2 +
-    m.cardPhoto +
-    (lines > 0 ? 6 + lines * m.cardDescriptionLine : 0) +
+    m.cardPhotoArea +
+    m.cardLine +
+    lines * m.cardDescriptionLine +
+    TV_BOARD.cardPadding +
     TV_BOARD.cardsMargin
   );
 }
@@ -477,8 +653,8 @@ function takeCards(products: QrMenuProduct[]) {
 }
 
 /** Photo groups, one per frame, so no two frames show the same photo. */
-function dealPhotos(photos: string[], slotCount: number) {
-  const slots: string[][] = Array.from({ length: slotCount }, () => []);
+function dealPhotos(photos: TvPhoto[], slotCount: number) {
+  const slots: TvPhoto[][] = Array.from({ length: slotCount }, () => []);
   photos.slice(0, slotCount * PHOTOS_PER_SLOT).forEach((photo, index) => {
     slots[index % slotCount].push(photo);
   });
@@ -489,23 +665,61 @@ function finishColumn(
   column: PlacedBlock[],
   m: TvBoardMetrics,
   height: number,
+  width: number,
   photoSize: number,
 ): TvBoardColumn {
+  const textWidthNeeded = Math.max(...column.map((block) => block.listWidth));
+  const listWidth = width - textWidthNeeded >= getRailWidth(m) ? textWidthNeeded : null;
   let spare = height - columnHeight(column, m.blockGap);
 
+  const railWidth = listWidth ? width - listWidth - TV_BOARD.photoGap * 2 : 0;
+  const railSlots = ({ block, rows, height: blockHeight }: PlacedBlock, spread: number) => {
+    const photos = [...block.photos, ...block.sparePhotos];
+    const ratio = photos.every(({ shape }) => shape === "plate") ? 1 : PHOTO_RATIO;
+    const slots = Math.round((blockHeight + rows * spread) / (railWidth / ratio + TV_BOARD.photoGap));
+    return Math.min(Math.max(slots, 1), RAIL_MAX_SLOTS, photos.length);
+  };
+
   let strip: TvBoardColumn["strip"] = null;
-  const extraPhotos = column.flatMap(({ block }) => block.sparePhotos);
-  if (spare >= STRIP_MIN + m.blockGap && extraPhotos.length >= STRIP_SLOTS) {
+  // Only photos that have no frame of their own yet.
+  const extraPhotos = column
+    .flatMap((placed) =>
+      listWidth
+        ? [...placed.block.photos, ...placed.block.sparePhotos].slice(railSlots(placed, 0))
+        : placed.block.sparePhotos,
+    )
+    .slice(0, STRIP_SLOTS);
+  if (spare >= STRIP_MIN + m.blockGap && extraPhotos.length > 1) {
     const stripHeight = Math.min(Math.round((STRIP_MAX * photoSize) / 100), spare - m.blockGap);
-    strip = { height: stripHeight, slots: dealPhotos(extraPhotos, STRIP_SLOTS) };
+    strip = { height: stripHeight, slots: extraPhotos.map((photo) => [photo]) };
     spare -= stripHeight + m.blockGap;
   }
 
+  // Space for future products, shared out so that no column looks stretched.
   const rows = sum(column.map((block) => block.rows));
+  const rowSpread = Math.min(Math.round(m.name * 0.3), Math.floor(spare / rows));
+  spare -= rowSpread * rows;
+  const gapSpread = Math.min(m.name, Math.floor(spare / Math.max(column.length - 1, 1)));
+
+  const isFree = (photo: TvPhoto) => !strip || !extraPhotos.includes(photo);
   return {
-    blocks: column.map(({ block }) => block),
+    blocks: column.map((placed) => {
+      const { block } = placed;
+      const sparePhotos = block.sparePhotos.filter(isFree);
+      if (!listWidth) {
+        const lines = getVisibleLines(block, m, width, rowSpread);
+        return { ...block, spots: placePhotos(block, sparePhotos, lines, m, width) };
+      }
+      return {
+        ...block,
+        headingBox: m.headingBox,
+        rail: dealPhotos([...block.photos.filter(isFree), ...sparePhotos], railSlots(placed, rowSpread)),
+      };
+    }),
+    listWidth,
     strip,
-    rowSpread: Math.min(Math.round(m.name * 0.5), Math.floor(spare / rows)),
+    rowSpread,
+    gapSpread,
   };
 }
 
@@ -530,8 +744,8 @@ export function buildTvBoard(
       const name = areSets ? item.name.trim().replace(SET_BREAKFAST, "Set $1") : item.name;
       // A photo saved on two products can only be right for one of them.
       const photo = source.item(product.id);
-      if (!photo || used.has(photo)) return { ...item, name, photo: null };
-      used.add(photo);
+      if (!photo || used.has(photo.src)) return { ...item, name, photo: null };
+      used.add(photo.src);
       return { ...item, name, photo };
     });
     if (areSets) {
@@ -546,7 +760,7 @@ export function buildTvBoard(
 
   const blocks = selected.map((category) => toBlock(category, source, config.showDescriptions));
   const cardMetrics = getCardMetrics(cards.length, config);
-  const height = CONTENT_HEIGHT - cardsHeight(cards, cardsHeading !== null, cardMetrics);
+  const height = CONTENT_HEIGHT - cardsHeight(cards, cardMetrics);
   const omitted: TvBoardBlock[] = [];
   const { minName } = TV_SCREENS[screen];
   let layout = arrange(blocks, height, minName, config);
@@ -559,8 +773,8 @@ export function buildTvBoard(
   return {
     cards,
     cardsHeading,
-    columns: (layout?.columns ?? []).map((column) =>
-      finishColumn(column, metrics, height, config.photoSize),
+    columns: (layout?.columns ?? []).map((column, index) =>
+      finishColumn(column, metrics, height, layout!.widths[index], config.photoSize),
     ),
     columnWidths: layout?.widths ?? [],
     metrics: { ...metrics, ...cardMetrics },
@@ -581,11 +795,15 @@ export function getBoardItemIds(board: TvBoard | null): string[] {
 /** Every photo the board can show, to tell the admin which uploads are in use. */
 export function getBoardPhotos(board: TvBoard | null): string[] {
   if (!board) return [];
-  return [
+  const shown = [
     ...board.cards.flatMap((card) => card.photo ?? []),
     ...board.columns.flatMap((column) => [
-      ...column.blocks.flatMap((block) => block.photos),
+      ...column.blocks.flatMap((block) => [
+        ...block.spots.flatMap((spot) => spot.photos),
+        ...block.rail.flat(),
+      ]),
       ...(column.strip?.slots.flat() ?? []),
     ]),
   ];
+  return shown.map(({ src }) => src);
 }

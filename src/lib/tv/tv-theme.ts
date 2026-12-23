@@ -8,6 +8,8 @@ import type {
 
 export interface TvTheme {
   background: string;
+  /** Smoke and light behind the menu, dark enough to read text on. */
+  smoke: string;
   /** Header and photo cards. */
   panel: string;
   rule: string;
@@ -19,10 +21,11 @@ export interface TvTheme {
   note: string;
 }
 
-const TEMPLATES: Record<TvTemplate, Pick<TvTheme, "background" | "panel" | "rule">> = {
-  charcoal: { background: "#16191c", panel: "#22272c", rule: "#434b53" },
-  green: { background: "#0b211a", panel: "#143329", rule: "#33594b" },
-  black: { background: "#070707", panel: "#191919", rule: "#3d3d3d" },
+const TEMPLATES: Record<TvTemplate, Pick<TvTheme, "background" | "smoke" | "panel" | "rule">> = {
+  petrol: { background: "#060d0f", smoke: "#134346", panel: "#0d2226", rule: "#2c6a6b" },
+  charcoal: { background: "#121517", smoke: "#333c43", panel: "#22272c", rule: "#434b53" },
+  green: { background: "#071711", smoke: "#17483a", panel: "#143329", rule: "#33594b" },
+  black: { background: "#050505", smoke: "#323232", panel: "#191919", rule: "#3d3d3d" },
 };
 
 const HEADINGS: Record<TvAccent, string> = {

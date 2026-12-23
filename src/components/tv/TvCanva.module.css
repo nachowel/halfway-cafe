@@ -1,0 +1,48 @@
+/* Two picture pixels are one design pixel, so a 4K TV shows the picture at its
+   own size. It is 10 pixels shorter than a 4K screen, which leaves a thin
+   strip above and below instead of stretching the text. */
+.layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 900ms ease-in-out;
+}
+
+.layer[data-ready="true"] {
+  opacity: 1;
+}
+
+.picture {
+  position: absolute;
+  top: calc(var(--u) * (1080 - var(--height)) / 2);
+  left: 0;
+  width: calc(var(--u) * var(--width));
+  height: calc(var(--u) * var(--height));
+}
+
+.image,
+.image img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.plate {
+  position: absolute;
+  border-radius: 50%;
+  animation: turn linear infinite;
+  will-change: transform;
+}
+
+.plateImage {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}

@@ -2,8 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import TvDebug from "@/components/tv/TvDebug";
 import TvPlayer from "@/components/tv/TvPlayer";
 import { buildTvBoard } from "@/lib/tv/tv-board";
+import { getTvCanvaView, type TvCanvaView } from "@/lib/tv/tv-canva";
 import { defaultTvConfig, type TvScreenId } from "@/lib/tv/tv-config";
 import {
   createTvSync,
@@ -22,6 +24,9 @@ const RELOAD_KEY = "halfway_tv_reloaded_for";
 
 /** One array, so the player does not see a new list on every render. */
 const NO_PROMOTIONS: TvState["promotions"] = [];
+
+const canvaOf = (state: TvState | null) =>
+  state && getTvCanvaView(state.config, state.photos);
 
 async function fetchFresh(url: string) {
   const controller = new AbortController();
@@ -69,9 +74,12 @@ export default function TvClient({
   /** When the server made this page, to correct a TV whose clock is wrong. */
   serverTime: number;
 }) {
-  const [{ state, connectionLost }, setSnapshot] = useState<TvSyncSnapshot>({
+  const [{ state, connectionLost, canva }, setSnapshot] = useState<
+    TvSyncSnapshot & { canva: TvCanvaView | null }
+  >({
     state: initialState,
     connectionLost: false,
+    canva: canvaOf(initialState),
   });
 
   const [clock, setClock] = useState({ offset: 0, exact: false });
@@ -97,7 +105,12 @@ export default function TvClient({
         correctClock(response.clockOffset, response.roundTrip);
         return JSON.parse(response.text);
       },
-      onSnapshot: setSnapshot,
+      // Live prices expire in a long outage; the Canva picture has none to verify.
+      onSnapshot: (next) =>
+        setSnapshot((current) => ({
+          ...next,
+          canva: next.state ? canvaOf(next.state) : current.canva,
+        })),
       onVersion: (version) => {
         // A page that started without data adopts the first version it sees.
         loadedVersion ||= version;
@@ -127,7 +140,9 @@ export default function TvClient({
   return (
     <main className={styles.screen} style={{ background: getTvTheme(config).background }}>
       <TvPlayer
+        backdropSrc={(config.backdrop && state?.photos.backdrops?.[config.backdrop.publicId]) ?? null}
         board={board}
+        canva={canva}
         clockOffset={clock.offset}
         promotions={(!waitForClock && state?.promotions) || NO_PROMOTIONS}
         turns={state?.turns}
@@ -135,6 +150,7 @@ export default function TvClient({
         connectionLost={connectionLost}
         logoSrc={logoSrc}
       />
+      <TvDebug />
     </main>
   );
 }

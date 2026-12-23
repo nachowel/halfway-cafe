@@ -11,7 +11,7 @@ import {
   type TvConfig,
   type TvScreenId,
 } from "./tv-config.ts";
-import type { TvMedia } from "./tv-media.ts";
+import type { TvMedia, TvPhoto } from "./tv-media.ts";
 import {
   buildTvBoard,
   getBoardPhotos,
@@ -22,6 +22,7 @@ import {
   shortName,
   type TvBoard,
 } from "./tv-board.ts";
+import { SAFETY, lineWidths, textWidth } from "./tv-text.ts";
 
 function product(id: string, extra: Partial<QrMenuProduct> = {}): QrMenuProduct {
   return {
@@ -51,6 +52,7 @@ function board(
   changes: Partial<TvConfig> = {},
   screen: TvScreenId = "2",
   photos: Record<string, string> = {},
+  cutouts: Record<string, TvPhoto> = {},
 ): TvBoard {
   const categorySlugs = categories.map(({ slug }) => slug);
   const config = { ...defaultTvConfig(screen), categorySlugs, ...changes };
@@ -60,7 +62,7 @@ function board(
       { src: `${publicId}-moving`, still: `${publicId}-still` },
     ]),
   );
-  const result = buildTvBoard(screen, categories, { products: photos, media }, config);
+  const result = buildTvBoard(screen, categories, { products: photos, media, cutouts }, config);
   assert.ok(result);
   return result;
 }
@@ -68,7 +70,7 @@ function board(
 const NO_PHOTOS = { products: {}, media: {} };
 
 function upload(publicId: string, target: string): TvMedia {
-  return { publicId, version: 1, format: "gif", animated: true, label: "", target };
+  return { publicId, version: 1, format: "gif", animated: true, label: "", target, shape: "photo" };
 }
 
 const blocksOf = (value: TvBoard) => value.columns.flatMap((column) => column.blocks);
@@ -191,7 +193,7 @@ test("photo cards take the first seven products and need no photo", () => {
   const menu = [category("a", many("a", 9)), category("b", many("b", 4))];
   const result = board(menu, {}, "1", { a0: "/a0.png" });
   assert.equal(result.cards.length, 7);
-  assert.equal(result.cards[0].photo, "/a0.png");
+  assert.equal(result.cards[0].photo?.src, "/a0.png");
   assert.equal(result.cards[1].photo, null);
   assert.equal(blocksOf(result)[0].lists.flat().length, 2);
   assert.equal(new Set(getBoardItemIds(result)).size, 13);
@@ -205,11 +207,17 @@ test("set breakfasts share one heading, short names and the verified note", () =
   const result = board(menu, {}, "1", photos);
   assert.deepEqual(result.cardsHeading, { name: "Set Breakfasts", note: SET_BREAKFAST_NOTE });
   assert.deepEqual(result.cards.map((card) => card.name), ["Set 1", "Set 2", "Set 3", "Set 4", "Set 5"]);
-  assert.deepEqual(result.cards.map((card) => card.photo), ["/one.png", "/two.png", null, null, null]);
+  assert.deepEqual(result.cards.map((card) => card.photo?.src ?? null), [
+    "/one.png",
+    "/two.png",
+    null,
+    null,
+    null,
+  ]);
   assert.equal(new Set(getBoardItemIds(result)).size, 12);
 
   const media = [upload("five", "item:s5")];
-  assert.equal(board(menu, { media }, "1", photos).cards[4].photo, "five-moving");
+  assert.equal(board(menu, { media }, "1", photos).cards[4].photo?.src, "five-moving");
   assert.equal(board(menu, { showDescriptions: false }, "1").cardsHeading?.note, "");
   assert.equal(board([category("a", many("a", 9))], {}, "1").cardsHeading, null);
 });
@@ -252,22 +260,90 @@ test("no photo is shown in two places", () => {
   const menu = [category("a", many("a", 8, { description: "" }))];
   const photos = Object.fromEntries(menu[0].products.map(({ id }) => [id, `/${id}.png`]));
   const result = board(menu, {}, "2", photos);
-  assert.ok(result.columns[0].strip);
-  const used = [
-    ...blocksOf(result).flatMap((block) => block.photos),
-    ...result.columns.flatMap((column) => column.strip?.slots.flat() ?? []),
-  ];
+  const used = getBoardPhotos(result);
+  assert.ok(used.length > 1);
   assert.equal(new Set(used).size, used.length);
 });
 
-test("a long heading keeps its words instead of its photo", () => {
-  const photos = { a0: "/a0.png" };
-  const menu = [category("a", many("a", 3)), category("b", many("b", 3))];
-  assert.equal(blocksOf(board(menu, {}, "2", photos))[0].photos.length, 1);
+test("photos without a background are used instead of framed ones", () => {
+  const menu = [category("a", many("a", 5)), category("b", many("b", 5))];
+  const photos = { a0: "/a0.png", a1: "/a1.png", b0: "/b0.png" };
+  const cutouts: Record<string, TvPhoto> = { a1: { src: "/cut.webp", shape: "cutout" } };
+  const shown = getBoardPhotos(board(menu, {}, "2", photos, cutouts));
+  assert.deepEqual([...shown].sort(), ["/b0.png", "/cut.webp"]);
+
+  cutouts.a4 = { src: "/own.webp", shape: "cutout", own: true };
+  const a = blocksOf(board(menu, {}, "2", photos, cutouts)).find(({ slug }) => slug === "a");
+  assert.equal(a?.photos[0]?.src ?? a?.rail[0][0].src, "/own.webp");
+});
+
+test("a photo beside the text stays inside its own category", () => {
+  const menu = ["a", "b", "c", "d"].map((slug) => category(slug, many(slug, 6)));
+  const photos = Object.fromEntries(menu.map(({ slug }) => [`${slug}0`, `/${slug}.png`]));
+  for (const photoSize of [TV_PERCENT.min, 100, TV_PERCENT.max]) {
+    const result = board(menu, { photoSize, columns: 4 }, "2", photos);
+    assert.equal(getBoardPhotos(result).length, 4);
+    result.columns.forEach((column, index) => {
+      for (const spot of column.blocks.flatMap(({ spots }) => spots)) {
+        assert.ok(spot.x > 0 && spot.y >= 0);
+        assert.ok(spot.x + spot.width <= result.columnWidths[index] + 1);
+      }
+    });
+  }
+});
+
+test("a photo never covers a long heading", () => {
+  const menu = ["a", "b", "c", "d"].map((slug) => category(slug, many(slug, 3)));
+  const long = "Long product names that need nearly all of the line";
+  menu[0].products = many("a", 3, { name: long, description: "" });
+  const block = () => {
+    const blocks = blocksOf(board(menu, { columns: 4 }, "2", { a0: "/a0.png" }));
+    return blocks.find(({ slug }) => slug === "a");
+  };
   menu[0].name = "Pancakes, Eggs and Traditional Breakfasts to Share";
-  const [block] = blocksOf(board(menu, {}, "2", photos));
-  assert.equal(block.name, menu[0].name);
-  assert.deepEqual(block.photos, []);
+  assert.equal(block()?.name, menu[0].name);
+  assert.ok(block()?.spots.every((spot) => spot.y >= block()!.headingBox));
+});
+
+test("a photo never covers a name that just fits on one line", () => {
+  const items = [
+    ["Canadian Pancake Breakfast", "Two pancakes with maple syrup, 2 scrambled eggs and 3 bacon."],
+    ["New York Pancake Breakfast", "Two pancakes with maple syrup, 2 fried eggs, 2 bacon and 2 hash browns."],
+    ["Eggs Royale", "2 poached eggs on a muffin with hollandaise sauce and salad."],
+  ];
+  const menu = ["a", "b", "c", "d"].map((slug) =>
+    category(
+      slug,
+      // Repeated, so that the text is about as small as on TV 1.
+      Array.from({ length: 9 }, (_, index) => {
+        const [name, description] = items[index % items.length];
+        return product(`${slug}${index}`, { name, description });
+      }),
+    ),
+  );
+  let checked = 0;
+  for (let size = TV_PERCENT.min; size <= TV_PERCENT.max; size += 1) {
+    const textSizes = { heading: 100, name: size, description: 100, price: 100 };
+    const result = board(menu, { columns: 4, showPhotoCards: false, textSizes }, "1", { a0: "/a0.png" });
+    const m = result.metrics;
+    const [block] = result.columns[0].blocks;
+    const nameSpace = result.columnWidths[0] - m.priceColumn - m.leader / 2;
+    const widest = textWidth(items[1][0], m.name) / SAFETY;
+    if (widest > nameSpace) continue;
+    checked += 1;
+    // Every name is one line here, so the second one starts at a known height.
+    const spread = result.columns[0].rowSpread;
+    const width = result.columnWidths[0];
+    const firstLines = lineWidths(items[0][1], m.description, width * SAFETY).length;
+    const top =
+      block.headingBox + m.headingMargin + m.rowPadding + spread + m.nameLine +
+      firstLines * m.descriptionLine + (m.rowPadding + spread) / 2;
+    for (const spot of block.spots) {
+      const apart = spot.y >= top + m.nameLine || spot.y + spot.height <= top;
+      assert.ok(apart || spot.x >= widest, `covered at ${size}%`);
+    }
+  }
+  assert.ok(checked > 0);
 });
 
 test("drinks can be listed as hot and cold without losing any", () => {
@@ -292,9 +368,9 @@ test("uploaded images replace website photos without moving any text", () => {
   const moving = board(menu, { media }, "1", photos);
 
   const b = blocksOf(moving).find((block) => block.slug === "b");
-  assert.deepEqual(b?.photos, ["steam-moving"]);
-  assert.equal(moving.cards[1].photo, "egg-moving");
-  assert.equal(moving.cards[0].photo, "/a0");
+  assert.deepEqual(b?.photos.map(({ src }) => src), ["steam-moving"]);
+  assert.equal(moving.cards[1].photo?.src, "egg-moving");
+  assert.equal(moving.cards[0].photo?.src, "/a0");
   assert.ok(!getBoardPhotos(moving).includes("old-moving"));
 
   const still = getBoardPhotos(board(menu, { media, animate: false }, "1", photos));
@@ -303,7 +379,7 @@ test("uploaded images replace website photos without moving any text", () => {
 
   const text = (value: TvBoard) =>
     JSON.stringify(value, (key, entry) =>
-      ["photo", "photos", "sparePhotos", "strip"].includes(key) ? undefined : entry,
+      ["photo", "photos", "sparePhotos", "strip", "rail", "spots"].includes(key) ? undefined : entry,
     );
   assert.equal(text(moving), text(plain));
 });

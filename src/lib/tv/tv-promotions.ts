@@ -4,7 +4,7 @@ import {
   type QrMenuCategory,
   type QrMenuProduct,
 } from "../qr-menu-data.ts";
-import { lineCount } from "./tv-board.ts";
+import { lineCount } from "./tv-text.ts";
 import { TV_SLIDE_SECONDS, type TvConfigs, type TvScreenId } from "./tv-config.ts";
 import { normalizeTvImage, type TvImage, type TvPhotos } from "./tv-media.ts";
 import type { TvTurns } from "./tv-show.ts";

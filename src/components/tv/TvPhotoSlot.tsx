@@ -6,12 +6,12 @@ import styles from "./TvStage.module.css";
 
 const FADE_MS = 1200;
 const LOAD_TIMEOUT_MS = 45_000;
-const RETRY_MS = 60_000;
+export const RETRY_MS = 60_000;
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** Resolves only when the whole image has arrived and can be painted at once. */
-async function loadImage(src: string) {
+export async function loadImage(src: string) {
   const image = new Image();
   image.alt = "";
   image.src = src;
