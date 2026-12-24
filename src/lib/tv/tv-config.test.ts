@@ -203,7 +203,7 @@ test("a category takes its images and hidden products to its new TV", () => {
   assert.deepEqual(ids(back["3"].media).sort(), ["cup", "hot", "panini"]);
 });
 
-test("only TV 1 can show a Canva picture, and a reset keeps it", () => {
+test("every TV can show a Canva picture, and a reset keeps it", () => {
   const canvaImage = {
     publicId: "halfway-cafe/tv/menu",
     version: 2,
@@ -217,8 +217,17 @@ test("only TV 1 can show a Canva picture, and a reset keeps it", () => {
     ...defaultTvConfig("1"),
     ...input,
   });
-  assert.equal(normalizeTvConfig(input, "2").boardMode, "live");
-  assert.equal(normalizeTvConfig(input, "3").canvaImage, null);
+  // Only the picture of TV 1 has plates, and only the other TVs can play a video.
+  const canvaVideo = { publicId: "halfway-cafe/tv/moving", version: 3, label: "tv3.mp4" };
+  for (const screen of ["2", "3"] as const) {
+    const config = normalizeTvConfig({ ...input, canvaVideo }, screen);
+    const expected = { boardMode: "canva", canvaImage, canvaSpinSeconds: 0, canvaVideo };
+    assert.deepEqual(config, { ...defaultTvConfig(screen), ...expected });
+    assert.deepEqual(resetTvDesign(config, screen), config);
+  }
+  assert.equal(normalizeTvConfig({ ...input, canvaVideo }, "1").canvaVideo, null);
+  const outside = { ...canvaVideo, publicId: "other/file" };
+  assert.equal(normalizeTvConfig({ canvaVideo: outside }, "3").canvaVideo, null);
 
   // The single picture saved above became Picture 1, shown alone.
   const two = { ...input, canvaImage2: canvaImage, canvaShow: "both", canvaSwapMinutes: 10 };
@@ -227,7 +236,6 @@ test("only TV 1 can show a Canva picture, and a reset keeps it", () => {
     ...defaultTvConfig("1"),
     ...two,
   });
-  assert.equal(normalizeTvConfig(two, "2").canvaImage2, null);
   const wrong = normalizeTvConfig({ ...two, canvaShow: "all", canvaSwapMinutes: 60 }, "1");
   assert.deepEqual([wrong.canvaShow, wrong.canvaSwapMinutes], ["first", 1]);
 

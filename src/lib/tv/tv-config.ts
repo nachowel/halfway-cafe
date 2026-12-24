@@ -3,8 +3,10 @@ import {
   itemTarget,
   normalizeTvImage,
   normalizeTvMedia,
+  normalizeTvVideo,
   type TvImage,
   type TvMedia,
+  type TvVideo,
 } from "./tv-media.ts";
 
 /** The three cafe TVs. `minName` keeps product names readable at that size. */
@@ -73,7 +75,7 @@ export type TvPriceColor = (typeof TV_PRICE_COLORS)[number];
 export const TV_DISPLAY_MODES = ["menu", "slideshow", "both"] as const;
 export type TvDisplayMode = (typeof TV_DISPLAY_MODES)[number];
 
-/** TV 1 can show one finished picture instead of the live menu. */
+/** A TV can show a finished picture instead of the live menu. */
 export const TV_BOARD_MODES = ["live", "canva"] as const;
 export type TvBoardMode = (typeof TV_BOARD_MODES)[number];
 /** Time for one full turn of a plate on that picture; 0 is off. */
@@ -153,14 +155,16 @@ export interface TvConfig {
   /** Uploaded image behind the menu. */
   backdrop: TvImage | null;
   backdropStrength: number;
-  /** Always "live" on TV 2 and TV 3. */
   boardMode: TvBoardMode;
   /** Picture 1, and the optional Picture 2. */
   canvaImage: TvImage | null;
   canvaImage2: TvImage | null;
   canvaShow: (typeof TV_CANVA_SHOWS)[number];
   canvaSwapMinutes: (typeof TV_CANVA_SWAP_MINUTES)[number];
+  /** Always 0 on TV 2 and TV 3, whose pictures have no plates to turn. */
   canvaSpinSeconds: (typeof TV_CANVA_SPIN_SECONDS)[number];
+  /** Plays over the pictures on TV 2 or TV 3. Always null on TV 1. */
+  canvaVideo: TvVideo | null;
 }
 
 export const TV_PHOTO_SECONDS = { min: 3, max: 60, default: 10 } as const;
@@ -210,7 +214,8 @@ export function defaultTvConfig(screen: TvScreenId): TvConfig {
     canvaImage2: null,
     canvaShow: "first",
     canvaSwapMinutes: 1,
-    canvaSpinSeconds: 120,
+    canvaSpinSeconds: screen === "1" ? 120 : 0,
+    canvaVideo: null,
   };
 }
 
@@ -291,20 +296,20 @@ export function normalizeTvConfig(value: unknown, screen: TvScreenId): TvConfig 
     smokeStrength: numberOr(input.smokeStrength, { ...TV_STRENGTH, default: defaults.smokeStrength }),
     backdrop: normalizeTvImage(input.backdrop),
     backdropStrength: numberOr(input.backdropStrength, TV_STRENGTH),
-    boardMode: screen === "1" ? pick(TV_BOARD_MODES, input.boardMode, defaults.boardMode) : "live",
-    canvaImage: screen === "1" ? normalizeTvImage(input.canvaImage) : null,
-    canvaImage2: screen === "1" ? normalizeTvImage(input.canvaImage2) : null,
+    boardMode: pick(TV_BOARD_MODES, input.boardMode, defaults.boardMode),
+    canvaImage: normalizeTvImage(input.canvaImage),
+    canvaImage2: normalizeTvImage(input.canvaImage2),
     canvaShow: pick(TV_CANVA_SHOWS, input.canvaShow, defaults.canvaShow),
     canvaSwapMinutes: pick(
       TV_CANVA_SWAP_MINUTES,
       input.canvaSwapMinutes,
       defaults.canvaSwapMinutes,
     ),
-    canvaSpinSeconds: pick(
-      TV_CANVA_SPIN_SECONDS,
-      input.canvaSpinSeconds,
-      defaults.canvaSpinSeconds,
-    ),
+    canvaSpinSeconds:
+      screen === "1"
+        ? pick(TV_CANVA_SPIN_SECONDS, input.canvaSpinSeconds, defaults.canvaSpinSeconds)
+        : 0,
+    canvaVideo: screen === "1" ? null : normalizeTvVideo(input.canvaVideo),
   };
 }
 
@@ -323,6 +328,7 @@ export function resetTvDesign(config: TvConfig, screen: TvScreenId): TvConfig {
     config;
   const { boardMode, canvaImage, canvaImage2, canvaShow, canvaSwapMinutes, canvaSpinSeconds } =
     config;
+  const { canvaVideo } = config;
   return {
     ...defaultTvConfig(screen),
     displayMode,
@@ -338,6 +344,7 @@ export function resetTvDesign(config: TvConfig, screen: TvScreenId): TvConfig {
     canvaShow,
     canvaSwapMinutes,
     canvaSpinSeconds,
+    canvaVideo,
   };
 }
 

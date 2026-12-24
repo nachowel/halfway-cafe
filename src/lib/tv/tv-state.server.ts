@@ -10,8 +10,15 @@ import {
   type TvConfigs,
   type TvScreenId,
 } from "./tv-config";
+import type { TvCanvaUrls } from "./tv-media";
 import { TV_PROMOTION_IMAGE_WIDTH } from "./tv-media-core";
-import { getTvBackdrops, getTvCanvaPictures, getTvMediaUrls, getTvPhotos } from "./tv-photos.server";
+import {
+  getTvBackdrops,
+  getTvCanvaPictures,
+  getTvCanvaVideos,
+  getTvMediaUrls,
+  getTvPhotos,
+} from "./tv-photos.server";
 import {
   TV_PROMOTIONS_KEY,
   TV_TURNS_DELAY_MS,
@@ -68,11 +75,17 @@ export async function getTvAdminState() {
         products: products.small,
         cutouts: products.cutouts,
         backdrops: getTvBackdrops(TV_SCREEN_IDS.flatMap((screen) => configs[screen].backdrop ?? [])),
-        canva: getTvCanvaPictures(
-          TV_SCREEN_IDS.flatMap((screen) => [
-            configs[screen].canvaImage ?? [],
-            configs[screen].canvaImage2 ?? [],
-          ]).flat(),
+        canva: Object.assign(
+          {},
+          ...TV_SCREEN_IDS.map((screen) =>
+            getTvCanvaPictures(
+              [configs[screen].canvaImage ?? [], configs[screen].canvaImage2 ?? []].flat(),
+              screen === "1",
+            ),
+          ),
+        ) as Record<string, TvCanvaUrls>,
+        canvaVideos: getTvCanvaVideos(
+          TV_SCREEN_IDS.flatMap((screen) => configs[screen].canvaVideo ?? []),
         ),
         media: getTvMediaUrls(TV_SCREEN_IDS.flatMap((screen) => configs[screen].media)),
       },
@@ -124,6 +137,10 @@ export async function getTvState(screen: TvScreenId): Promise<TvState | null> {
       canva: only(
         state.photos.canva,
         getTvCanvaImages(config).map(({ publicId }) => publicId),
+      ),
+      canvaVideos: only(
+        state.photos.canvaVideos,
+        config.boardMode === "canva" && config.canvaVideo ? [config.canvaVideo.publicId] : [],
       ),
       media: only(
         state.photos.media,

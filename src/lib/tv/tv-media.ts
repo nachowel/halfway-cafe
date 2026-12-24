@@ -6,6 +6,7 @@ export const TV_MEDIA_FORMATS = ["gif", "webp", "jpg", "png"] as const;
 export type TvMediaFormat = (typeof TV_MEDIA_FORMATS)[number];
 
 export const TV_MEDIA_MAX_BYTES = 10 * 1024 * 1024;
+export const TV_VIDEO_MAX_BYTES = 60 * 1024 * 1024;
 /** Room for one image per product, and a few per category. */
 const MAX_MEDIA = 150;
 const PUBLIC_ID = /^halfway-cafe\/tv\/[a-z0-9][a-z0-9-]{0,120}$/;
@@ -19,6 +20,9 @@ export interface TvImage {
   /** File name, shown in the admin only. */
   label: string;
 }
+
+/** An uploaded MP4 of a finished menu. */
+export type TvVideo = Pick<TvImage, "publicId" | "version" | "label">;
 
 /**
  * "photo" fills a rounded frame. "cutout" has a transparent background and no
@@ -63,6 +67,8 @@ export interface TvPhotos {
   backdrops?: Record<string, string>;
   /** Finished menu pictures per public ID. */
   canva?: Record<string, TvCanvaUrls>;
+  /** Finished menu videos per public ID. */
+  canvaVideos?: Record<string, string>;
 }
 
 export const categoryTarget = (slug: string) => `category:${slug}`;
@@ -94,6 +100,18 @@ export function normalizeTvImage(value: unknown): TvImage | null {
     animated: animated === true,
     label: typeof label === "string" ? label.slice(0, 80) : "",
   };
+}
+
+export function normalizeTvVideo(value: unknown): TvVideo | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { publicId, version, label } = value as Record<string, unknown>;
+  return isTvMediaPublicId(publicId) && Number.isSafeInteger(version) && (version as number) > 0
+    ? {
+        publicId,
+        version: version as number,
+        label: typeof label === "string" ? label.slice(0, 80) : "",
+      }
+    : null;
 }
 
 export function normalizeTvMedia(value: unknown): TvMedia[] {
@@ -156,6 +174,11 @@ function isAnimatedGif(bytes: Uint8Array) {
 export function hasTransparency(bytes: Uint8Array) {
   if (ascii(bytes, 1, 4) === "PNG") return bytes[25] === 4 || bytes[25] === 6;
   return ascii(bytes, 12, 16) === "VP8X" && (bytes[20] & 0x10) !== 0;
+}
+
+/** Whether the first bytes are those of an MP4 file; a renamed QuickTime file is refused. */
+export function isMp4(bytes: Uint8Array) {
+  return ascii(bytes, 4, 8) === "ftyp" && ascii(bytes, 8, 12) !== "qt  ";
 }
 
 /** Reads the file itself, so a renamed video or document is refused. */

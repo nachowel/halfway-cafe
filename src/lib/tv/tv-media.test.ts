@@ -2,8 +2,20 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import type { AuthClaimSubject } from "../admin-auth-core.ts";
-import { checkTvUpload, createTvUploadTicket, getTvMediaUrl } from "./tv-media-core.ts";
-import { assignTvMedia, hasTransparency, inspectTvImage, normalizeTvMedia, type TvMedia } from "./tv-media.ts";
+import {
+  checkTvUpload,
+  checkTvVideoUpload,
+  createTvUploadTicket,
+  getTvMediaUrl,
+} from "./tv-media-core.ts";
+import {
+  assignTvMedia,
+  hasTransparency,
+  inspectTvImage,
+  isMp4,
+  normalizeTvMedia,
+  type TvMedia,
+} from "./tv-media.ts";
 
 const ADMIN: AuthClaimSubject = { app_metadata: { role: "halfway_admin" } };
 const KEYS = { cloudName: "demo", apiKey: "123", apiSecret: "abcd" };
@@ -149,4 +161,38 @@ test("only an answer signed by Cloudinary is accepted", async () => {
   assert.equal(await check({ ...answer, format: "mp4" }), false);
   assert.equal(await check({ ...answer, signature: "" }), false);
   assert.equal(await check(null), false);
+});
+
+test("a menu video has its own ticket and is checked like an image", async () => {
+  const { createHash } = await import("node:crypto");
+  const getUser = async () => ADMIN;
+  const result = await createTvUploadTicket({
+    getUser,
+    keys: KEYS,
+    uuid: () => ID.split("/")[2],
+    kind: "video",
+  });
+  assert.ok(result.ok);
+  assert.equal(result.ticket.url, "https://api.cloudinary.com/v1_1/demo/video/upload");
+  assert.equal(result.ticket.fields.allowed_formats, "mp4");
+
+  const signature = createHash("sha1").update(`public_id=${ID}&version=5abcd`).digest("hex");
+  const input = { publicId: ID, version: 5, signature };
+  const checked = await checkTvVideoUpload({ input, getUser, keys: KEYS });
+  assert.ok(checked.ok);
+  assert.match(checked.url, /^https:\/\/res\.cloudinary\.com\/demo\/video\/upload\/s--[\w-]{8}--\/v5\/halfway-cafe\/tv\/[\w-]+\.mp4$/);
+  const refused = [
+    { input: { ...input, version: 6 }, getUser, keys: KEYS },
+    { input, getUser: async () => null, keys: KEYS },
+    { input, getUser, keys: null },
+  ];
+  for (const attempt of refused) assert.equal((await checkTvVideoUpload(attempt)).ok, false);
+});
+
+test("only an MP4 file is taken for a video", () => {
+  const start = (brand: string) => new Uint8Array([0, 0, 0, 32, ...ascii(`ftyp${brand}`)]);
+  assert.ok(isMp4(start("isom")));
+  assert.ok(isMp4(start("mp42")));
+  assert.ok(!isMp4(start("qt  ")));
+  assert.ok(!isMp4(new Uint8Array(ascii("GIF89a, not a video"))));
 });

@@ -23,6 +23,21 @@
   height: 100%;
 }
 
+/* Out of sight until it plays, so the picture below stays when it cannot. */
+.video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  opacity: 0;
+  transition: opacity 900ms ease-in-out;
+}
+
+.video[data-playing="true"] {
+  opacity: 1;
+}
+
 .plate {
   position: absolute;
   border-radius: 50%;

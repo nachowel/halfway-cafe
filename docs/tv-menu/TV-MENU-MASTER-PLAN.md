@@ -334,11 +334,12 @@ Cami TV App ile aynı yöntem kullanılır.
 
 Başlık yanındaki alan küçüktür (yaklaşık 145×75 tasarım pikseli). Akış ve buhar gibi ince hareketler reklamda ve TV 1 kartlarında daha iyi görünür.
 
-### 5.10 TV 1 Canva menüsü
+### 5.10 Canva menüsü (TV 1, TV 2 ve TV 3)
 
-- Panelde TV 1 için "Live menu" (varsayılan) veya "Canva menu" seçilir. Ayar `tv_config:1` kaydındadır, migration gerekmez.
+- Panelde her TV için "Live menu" (varsayılan) veya "Canva menu" seçilir. Ayar `tv_config:<ekran>` kaydındadır, migration gerekmez.
 - Resim tam 3840×2150 JPG, PNG veya WebP olmalıdır (en çok 10 MB). `c_limit,w_3840/q_90:444/f_jpg` ile kendi boyutunda gösterilir. 4K ekranda üstte ve altta 5'er px boşluk kalır.
-- 7 tabak Cloudinary'de aynı resimden 344×344 kesilir (ölçülen çap 352, her yandan 4 px küçük) ve yalnızca `transform` ile döner. Konumlar `src/lib/tv/tv-canva.ts` içindedir. Tasarımda tabaklar yer değiştirirse bu dosya güncellenir.
+- TV 2 ve TV 3 resimlerinde dönen tabak yoktur. Bunun yerine isteğe bağlı bir MP4 yüklenir (en çok 60 MB). Video bir kez indirilir, sessiz ve sürekli döner, resmin üstünde görünür. Yüklenemezse resim kalır ve dakikada bir yeniden denenir. Gerçek Cloudinary ve gerçek TV denemesi yapılmadı.
+- TV 1: 7 tabak Cloudinary'de aynı resimden 344×344 kesilir (ölçülen çap 352, her yandan 4 px küçük) ve yalnızca `transform` ile döner. Konumlar `src/lib/tv/tv-canva.ts` içindedir. Tasarımda tabaklar yer değiştirirse bu dosya güncellenir.
 - Tabak tam yuvarlak olmalı ve yemek kenardan taşmamalıdır. Taşan kısım sabit resimde kalır ve dönerken görünür.
 - Resim yüklenemezse canlı menü görünür ve her dakika yeniden denenir. Resimdeki fiyatlar veritabanını izlemez.
 - `/tv/1?debug=1` ekran ölçüsünü ve `devicePixelRatio` değerini gösterir.

@@ -10,6 +10,7 @@ import {
   type TvCanvaUrls,
   type TvMedia,
   type TvMediaUrl,
+  type TvVideo,
 } from "./tv-media.ts";
 
 export interface CloudinaryKeys {
@@ -31,6 +32,8 @@ export type TvUploadCheckResult =
   /** `large` is for a full-screen promotion. */
   | { ok: true; url: TvMediaUrl; large: TvMediaUrl; backdrop: string; canva: TvCanvaUrls }
   | { ok: false; error: string };
+
+export type TvVideoCheckResult = { ok: true; url: string } | { ok: false; error: string };
 
 type StoredImage = Pick<TvMedia, "publicId" | "version" | "format">;
 
@@ -64,18 +67,32 @@ function deliverWith(
 /**
  * The whole picture at its own 3840 pixels, and each plate as a small file, so
  * the TV never draws the large picture more than once. 4:4:4 keeps the edges of
- * coloured text sharp.
+ * coloured text sharp. Only the picture of TV 1 has plates.
  */
-export function getTvCanvaUrls(image: StoredImage, keys: DeliveryKeys): TvCanvaUrls {
+export function getTvCanvaUrls(
+  image: StoredImage,
+  keys: DeliveryKeys,
+  hasPlates = true,
+): TvCanvaUrls {
   const deliver = deliverWith(image, keys);
   const quality = "q_90:444/f_jpg";
   const side = TV_CANVA_PLATE_SIZE;
   return {
     image: deliver(`c_limit,w_${TV_CANVA_SIZE.width}/${quality}`),
-    plates: TV_CANVA_PLATES.map(({ left, top }) =>
+    plates: (hasPlates ? TV_CANVA_PLATES : []).map(({ left, top }) =>
       deliver(`c_crop,g_north_west,h_${side},w_${side},x_${left},y_${top}/${quality}`),
     ),
   };
+}
+
+/** The file as it was uploaded, so Cloudinary has nothing to convert first. */
+export function getTvVideoUrl(
+  { publicId, version }: Pick<TvVideo, "publicId" | "version">,
+  { cloudName, apiSecret }: DeliveryKeys,
+) {
+  const path = `v${version}/${publicId}.mp4`;
+  const signature = signCloudinaryDeliveryPath(path, apiSecret);
+  return `https://res.cloudinary.com/${cloudName}/video/upload/s--${signature}--/${path}`;
 }
 
 export function getTvMediaUrl(
@@ -107,11 +124,13 @@ export async function createTvUploadTicket({
   getUser,
   keys,
   uuid,
+  kind = "image",
   now = () => new Date(),
 }: {
   getUser: () => Promise<AuthClaimSubject | null>;
   keys: CloudinaryKeys | null;
   uuid: () => string;
+  kind?: "image" | "video";
   now?: () => Date;
 }): Promise<TvUploadTicketResult> {
   const refusal = await refuse(getUser);
@@ -119,7 +138,7 @@ export async function createTvUploadTicket({
   if (!keys) return { ok: false, error: NOT_CONFIGURED };
 
   const signed = {
-    allowed_formats: TV_MEDIA_FORMATS.join(","),
+    allowed_formats: kind === "video" ? "mp4" : TV_MEDIA_FORMATS.join(","),
     overwrite: "false",
     public_id: `halfway-cafe/tv/${uuid()}`,
     timestamp: String(Math.floor(now().getTime() / 1000)),
@@ -127,7 +146,7 @@ export async function createTvUploadTicket({
   return {
     ok: true,
     ticket: {
-      url: `https://api.cloudinary.com/v1_1/${encodeURIComponent(keys.cloudName)}/image/upload`,
+      url: `https://api.cloudinary.com/v1_1/${encodeURIComponent(keys.cloudName)}/${kind}/upload`,
       fields: {
         ...signed,
         api_key: keys.apiKey,
@@ -135,6 +154,38 @@ export async function createTvUploadTicket({
       },
     },
   };
+}
+
+const NOT_VERIFIED = "The upload could not be verified. Please try again.";
+
+/** Whether Cloudinary itself signed this answer to an upload. */
+function isStored(publicId: unknown, version: unknown, signature: unknown, apiSecret: string) {
+  return (
+    isTvMediaPublicId(publicId) &&
+    Number.isSafeInteger(version) &&
+    signature === signParameters({ public_id: publicId, version: String(version) }, apiSecret)
+  );
+}
+
+export async function checkTvVideoUpload({
+  input,
+  getUser,
+  keys,
+}: {
+  input: unknown;
+  getUser: () => Promise<AuthClaimSubject | null>;
+  keys: CloudinaryKeys | null;
+}): Promise<TvVideoCheckResult> {
+  const refusal = await refuse(getUser);
+  if (refusal) return { ok: false, error: refusal };
+  if (!keys) return { ok: false, error: NOT_CONFIGURED };
+
+  const { publicId, version, signature } = (input ?? {}) as Record<string, unknown>;
+  if (!isStored(publicId, version, signature, keys.apiSecret)) {
+    return { ok: false, error: NOT_VERIFIED };
+  }
+  const video = { publicId: publicId as string, version: version as number };
+  return { ok: true, url: getTvVideoUrl(video, keys) };
 }
 
 /** Checks that Cloudinary really stored the file before the admin can use it. */
@@ -153,15 +204,12 @@ export async function checkTvUpload({
 
   const { publicId, version, format, signature } = (input ?? {}) as Record<string, unknown>;
   if (
-    !isTvMediaPublicId(publicId) ||
-    !Number.isSafeInteger(version) ||
     !isTvMediaFormat(format) ||
-    signature !==
-      signParameters({ public_id: publicId, version: String(version) }, keys.apiSecret)
+    !isStored(publicId, version, signature, keys.apiSecret)
   ) {
-    return { ok: false, error: "The upload could not be verified. Please try again." };
+    return { ok: false, error: NOT_VERIFIED };
   }
-  const image = { publicId, version: version as number, format };
+  const image = { publicId: publicId as string, version: version as number, format };
   return {
     ok: true,
     url: getTvMediaUrl(image, keys),

@@ -122,8 +122,10 @@ export default function TvMenuManager({
   );
   const products = categories.flatMap((category) => category.products);
   const missing = products.filter((product) => !shownIds.has(product.id));
-  /** Categories that only the live menu of TV 1 would show. */
-  const uncovered = boards.some((entry) => entry.canva)
+  const canvaTvs = boards.filter((entry) => entry.canva).map(({ id }) => `TV ${id}`);
+  const canvaNames = `${canvaTvs.join(" and ")} ${canvaTvs.length > 1 ? "show" : "shows"}`;
+  /** Categories that only the live menu of a TV with a Canva menu would show. */
+  const uncovered = canvaTvs.length > 0
     ? categories.filter(
         (category) =>
           category.products.length > 0 && category.products.every(({ id }) => !shownIds.has(id)),
@@ -293,20 +295,28 @@ export default function TvMenuManager({
         </div>
 
         <div className="min-w-0 xl:order-1">
-          {screen === "1" ? (
-            <TvCanvaPanel
-              config={config}
-              onUploaded={(slot, image, urls) => {
-                setPhotos((current) => ({
-                  ...current,
-                  canva: { ...current.canva, [image.publicId]: urls },
-                }));
-                updateScreen("1", { [slot]: image });
-              }}
-              shown={canva !== null}
-              update={update}
-            />
-          ) : null}
+          <TvCanvaPanel
+            key={`canva-${screen}`}
+            config={config}
+            onUploaded={(slot, image, urls) => {
+              setPhotos((current) => ({
+                ...current,
+                canva: { ...current.canva, [image.publicId]: urls },
+              }));
+              // The TV that was open when the upload began.
+              updateScreen(screen, { [slot]: image });
+            }}
+            onVideo={(video, url) => {
+              setPhotos((current) => ({
+                ...current,
+                canvaVideos: { ...current.canvaVideos, [video.publicId]: url },
+              }));
+              updateScreen(screen, { canvaVideo: video });
+            }}
+            screen={screen}
+            shown={canva !== null}
+            update={update}
+          />
 
           {uncovered.length > 0 ? (
             <div
@@ -315,13 +325,15 @@ export default function TvMenuManager({
             >
               <p className="font-semibold">
                 {uncovered.some(({ slug }) => slug === "lunch")
-                  ? "Lunch is not on any TV while TV 1 shows the Canva menu"
-                  : "TV 1 shows the Canva menu instead of the live one"}
+                  ? `Lunch is only on a TV if it is in your picture: ${canvaNames} the Canva menu`
+                  : `${canvaNames} the Canva menu instead of the live one`}
               </p>
               <p className="mt-2">
                 These categories are on no TV unless they are in your picture:{" "}
-                {uncovered.map(({ name }) => name).join(", ")}. To keep one, move it to TV 2 or TV
-                3 under Content.
+                {uncovered.map(({ name }) => name).join(", ")}.
+                {canvaTvs.length < TV_SCREEN_IDS.length
+                  ? " To keep one, move it to a TV with the live menu under Content."
+                  : ""}
               </p>
               <p className="mt-2">
                 Prices in the picture do not follow the website. Upload a new picture when a price

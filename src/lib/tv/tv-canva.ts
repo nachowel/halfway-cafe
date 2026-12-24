@@ -2,8 +2,8 @@ import type { TvConfig } from "./tv-config.ts";
 import type { TvCanvaUrls, TvImage, TvPhotos } from "./tv-media.ts";
 
 /**
- * A finished menu picture for TV 1, made in Canva. The plate positions below
- * are measured on a picture of exactly this size.
+ * A finished menu picture made in Canva. The plate positions below are
+ * measured on a picture of exactly this size, and are only used on TV 1.
  */
 export const TV_CANVA_SIZE = { width: 3840, height: 2150 } as const;
 
@@ -31,11 +31,19 @@ export interface TvCanvaView {
   swapMinutes: number;
   /** Time for one full turn of a plate; 0 keeps them still. */
   spinSeconds: number;
+  /** Plays over the pictures once it has loaded. */
+  video: string | null;
 }
 
 type CanvaConfig = Pick<
   TvConfig,
-  "boardMode" | "canvaImage" | "canvaImage2" | "canvaShow" | "canvaSwapMinutes" | "canvaSpinSeconds"
+  | "boardMode"
+  | "canvaImage"
+  | "canvaImage2"
+  | "canvaShow"
+  | "canvaSwapMinutes"
+  | "canvaSpinSeconds"
+  | "canvaVideo"
 >;
 
 /** The uploaded pictures this TV shows, in order. A missing one gives way to the other. */
@@ -50,13 +58,18 @@ export function getTvCanvaImages(config: CanvaConfig): TvImage[] {
 /** Null when this TV shows the live menu, also when no picture can be delivered. */
 export function getTvCanvaView(
   config: CanvaConfig,
-  photos: Pick<TvPhotos, "canva">,
+  photos: Pick<TvPhotos, "canva" | "canvaVideos">,
 ): TvCanvaView | null {
   const pictures = getTvCanvaImages(config).flatMap(
     ({ publicId }) => photos.canva?.[publicId] ?? [],
   );
   return pictures.length > 0
-    ? { pictures, swapMinutes: config.canvaSwapMinutes, spinSeconds: config.canvaSpinSeconds }
+    ? {
+        pictures,
+        swapMinutes: config.canvaSwapMinutes,
+        spinSeconds: config.canvaSpinSeconds,
+        video: (config.canvaVideo && photos.canvaVideos?.[config.canvaVideo.publicId]) ?? null,
+      }
     : null;
 }
 

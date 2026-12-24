@@ -7,9 +7,11 @@ import { revalidatePath } from "next/cache";
 import { createServerComponentClient } from "@/lib/supabase-server";
 import {
   checkTvUpload,
+  checkTvVideoUpload,
   createTvUploadTicket,
   type TvUploadCheckResult,
   type TvUploadTicketResult,
+  type TvVideoCheckResult,
 } from "@/lib/tv/tv-media-core";
 import { getCloudinaryKeys } from "@/lib/tv/tv-photos.server";
 import { saveTvSettingsCore, type TvSaveResult } from "@/lib/tv/tv-save-core";
@@ -21,13 +23,22 @@ async function getUser() {
 }
 
 /** Step 1 of an upload: the browser then sends the file straight to Cloudinary. */
-export async function requestTvUpload(): Promise<TvUploadTicketResult> {
-  return createTvUploadTicket({ getUser, keys: getCloudinaryKeys(), uuid: randomUUID });
+export async function requestTvUpload(kind?: unknown): Promise<TvUploadTicketResult> {
+  return createTvUploadTicket({
+    getUser,
+    keys: getCloudinaryKeys(),
+    uuid: randomUUID,
+    kind: kind === "video" ? "video" : "image",
+  });
 }
 
 /** Step 2: verifies Cloudinary's answer and returns the signed image URLs. */
 export async function confirmTvUpload(input: unknown): Promise<TvUploadCheckResult> {
   return checkTvUpload({ input, getUser, keys: getCloudinaryKeys() });
+}
+
+export async function confirmTvVideoUpload(input: unknown): Promise<TvVideoCheckResult> {
+  return checkTvVideoUpload({ input, getUser, keys: getCloudinaryKeys() });
 }
 
 export async function saveTvSettings(input: unknown): Promise<TvSaveResult> {

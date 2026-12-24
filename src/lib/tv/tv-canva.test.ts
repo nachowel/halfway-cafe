@@ -47,11 +47,32 @@ test("the live menu shows unless the mode, the picture and its address are all t
     pictures: [urls],
     swapMinutes: 1,
     spinSeconds: 120,
+    video: null,
   });
   assert.equal(getTvCanvaView({ ...config, boardMode: "live" }, { canva }), null);
   assert.equal(getTvCanvaView({ ...config, canvaImage: null }, { canva }), null);
   assert.equal(getTvCanvaView(config, { canva: {} }), null);
   assert.equal(getTvCanvaView(config, {}), null);
+});
+
+test("TV 2 and TV 3 show a picture without plates, and a video over it", () => {
+  const urls = getTvCanvaUrls(IMAGE, { cloudName: "demo", apiSecret: "abcd" }, false);
+  assert.deepEqual(urls.plates, []);
+  const canvaVideo = { publicId: "halfway-cafe/tv/moving", version: 3, label: "tv3.mp4" };
+  const config = {
+    ...defaultTvConfig("3"),
+    boardMode: "canva" as const,
+    canvaImage: IMAGE,
+    canvaVideo,
+  };
+  const photos = {
+    canva: { [IMAGE.publicId]: urls },
+    canvaVideos: { [canvaVideo.publicId]: "video" },
+  };
+  const view = getTvCanvaView(config, photos);
+  assert.deepEqual([view?.spinSeconds, view?.video], [0, "video"]);
+  assert.equal(getTvCanvaView(config, { canva: photos.canva })?.video, null);
+  assert.equal(getTvCanvaView({ ...config, canvaImage: null }, photos), null);
 });
 
 test("only the exact picture size is accepted", () => {

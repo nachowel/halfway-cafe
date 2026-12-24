@@ -8,7 +8,7 @@ import {
   TV_CANVA_SIZE,
   type TvCanvaView,
 } from "@/lib/tv/tv-canva";
-import { createTvCanvaShow, type TvCanvaLoaded } from "@/lib/tv/tv-canva-show";
+import { TV_CANVA_RETRY_MS, createTvCanvaShow, type TvCanvaLoaded } from "@/lib/tv/tv-canva-show";
 import type { TvCanvaUrls } from "@/lib/tv/tv-media";
 import TvPhotoSlot, { loadImage } from "./TvPhotoSlot";
 import styles from "./TvCanva.module.css";
@@ -100,13 +100,63 @@ function Picture({
 }
 
 /**
+ * The menu as a silent, endless video over the picture. The whole file is
+ * downloaded once and played from memory, so it needs no connection to repeat.
+ */
+function MenuVideo({ src }: { src: string }) {
+  const [file, setFile] = useState<string | null>(null);
+  const [playing, setPlaying] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    let url: string | null = null;
+    async function load() {
+      try {
+        const response = await fetch(src, { signal: controller.signal });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const blob = await response.blob();
+        if (controller.signal.aborted) return;
+        url = URL.createObjectURL(blob);
+        setFile(url);
+      } catch {
+        if (!controller.signal.aborted) timer = setTimeout(() => void load(), TV_CANVA_RETRY_MS);
+      }
+    }
+    void load();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [src]);
+
+  return file ? (
+    <div className={styles.picture} style={PICTURE_SIZE}>
+      <video
+        autoPlay
+        className={styles.video}
+        data-playing={playing}
+        data-tv-video
+        loop
+        muted
+        onError={() => setPlaying(false)}
+        onPlaying={() => setPlaying(true)}
+        playsInline
+        src={file}
+      />
+    </div>
+  ) : null;
+}
+
+/**
  * The Canva menu on top of the live one. A new picture loads out of sight and
  * then fades in over the old one; one that cannot load changes nothing.
  */
 export default function TvCanva({
   background,
   onShown,
-  view: { pictures, spinSeconds, swapMinutes },
+  view: { pictures, spinSeconds, swapMinutes, video },
 }: {
   background: string;
   /** True once a picture covers the live menu. */
@@ -157,6 +207,7 @@ export default function TvCanva({
           spinSeconds={spinSeconds}
         />
       ))}
+      {video && layers.length > 0 ? <MenuVideo key={video} src={video} /> : null}
     </>
   );
 }

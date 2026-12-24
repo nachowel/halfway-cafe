@@ -8,9 +8,10 @@ import {
   TV_BACKDROP_WIDTH,
   getTvCanvaUrls,
   getTvMediaUrl,
+  getTvVideoUrl,
   type CloudinaryKeys,
 } from "./tv-media-core";
-import type { TvCanvaUrls, TvImage, TvPhoto, TvPhotos } from "./tv-media";
+import type { TvCanvaUrls, TvImage, TvPhoto, TvPhotos, TvVideo } from "./tv-media";
 
 const PATH_BY_REFERENCE = new Map(
   mapping.assets.map((asset) => [`cloudinary/${asset.publicId}`, asset.objectPath]),
@@ -61,11 +62,23 @@ export function getTvBackdrops(images: TvImage[]): Record<string, string> {
   );
 }
 
-/** Finished menu pictures and their plates, by public ID. */
-export function getTvCanvaPictures(images: TvImage[]): Record<string, TvCanvaUrls> {
+/** Finished menu pictures, with the plates that turn on TV 1, by public ID. */
+export function getTvCanvaPictures(
+  images: TvImage[],
+  hasPlates: boolean,
+): Record<string, TvCanvaUrls> {
   const keys = getCloudinaryKeys();
   if (!keys) return {};
-  return Object.fromEntries(images.map((image) => [image.publicId, getTvCanvaUrls(image, keys)]));
+  return Object.fromEntries(
+    images.map((image) => [image.publicId, getTvCanvaUrls(image, keys, hasPlates)]),
+  );
+}
+
+/** Finished menu videos, by public ID. */
+export function getTvCanvaVideos(videos: TvVideo[]): Record<string, string> {
+  const keys = getCloudinaryKeys();
+  if (!keys) return {};
+  return Object.fromEntries(videos.map((video) => [video.publicId, getTvVideoUrl(video, keys)]));
 }
 
 /**

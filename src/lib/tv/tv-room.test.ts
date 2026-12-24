@@ -16,13 +16,16 @@ test("a live menu that does not fit still blocks saving", () => {
   }
 });
 
-test("TV 1 only warns while it is set to the Canva menu", () => {
+test("a TV only warns while it is set to the Canva menu", () => {
   const { problem, warning } = checkTvRoom([
     { id: "1", board: FULL, boardMode: canva },
     { id: "2", board: FITS, boardMode: live },
   ]);
   assert.equal(problem, undefined);
   assert.match(warning ?? "", /^TV 1 has no room for Sides & Extras/);
+  const other = checkTvRoom([{ id: "3", board: FULL, boardMode: canva }]);
+  assert.equal(other.problem, undefined);
+  assert.match(other.warning ?? "", /^TV 3/);
 });
 
 test("the Canva warning never hides a problem on another TV", () => {
