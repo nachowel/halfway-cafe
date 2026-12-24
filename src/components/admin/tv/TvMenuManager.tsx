@@ -296,12 +296,12 @@ export default function TvMenuManager({
           {screen === "1" ? (
             <TvCanvaPanel
               config={config}
-              onUploaded={(image, urls) => {
+              onUploaded={(slot, image, urls) => {
                 setPhotos((current) => ({
                   ...current,
                   canva: { ...current.canva, [image.publicId]: urls },
                 }));
-                updateScreen("1", { canvaImage: image });
+                updateScreen("1", { [slot]: image });
               }}
               shown={canva !== null}
               update={update}

@@ -2,6 +2,7 @@ import "server-only";
 
 import { getQrMenuData } from "../qr-menu.server";
 import { createLivePublicServerClient } from "../supabase-public";
+import { getTvCanvaImages } from "./tv-canva";
 import {
   TV_SCREEN_IDS,
   parseTvConfig,
@@ -68,7 +69,10 @@ export async function getTvAdminState() {
         cutouts: products.cutouts,
         backdrops: getTvBackdrops(TV_SCREEN_IDS.flatMap((screen) => configs[screen].backdrop ?? [])),
         canva: getTvCanvaPictures(
-          TV_SCREEN_IDS.flatMap((screen) => configs[screen].canvaImage ?? []),
+          TV_SCREEN_IDS.flatMap((screen) => [
+            configs[screen].canvaImage ?? [],
+            configs[screen].canvaImage2 ?? [],
+          ]).flat(),
         ),
         media: getTvMediaUrls(TV_SCREEN_IDS.flatMap((screen) => configs[screen].media)),
       },
@@ -119,7 +123,7 @@ export async function getTvState(screen: TvScreenId): Promise<TvState | null> {
       backdrops: only(state.photos.backdrops, config.backdrop ? [config.backdrop.publicId] : []),
       canva: only(
         state.photos.canva,
-        config.boardMode === "canva" && config.canvaImage ? [config.canvaImage.publicId] : [],
+        getTvCanvaImages(config).map(({ publicId }) => publicId),
       ),
       media: only(
         state.photos.media,

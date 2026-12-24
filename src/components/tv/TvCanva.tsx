@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
 import {
   TV_CANVA_PLATES,
@@ -8,7 +8,9 @@ import {
   TV_CANVA_SIZE,
   type TvCanvaView,
 } from "@/lib/tv/tv-canva";
-import TvPhotoSlot, { RETRY_MS, loadImage } from "./TvPhotoSlot";
+import { createTvCanvaShow, type TvCanvaLoaded } from "@/lib/tv/tv-canva-show";
+import type { TvCanvaUrls } from "@/lib/tv/tv-media";
+import TvPhotoSlot, { loadImage } from "./TvPhotoSlot";
 import styles from "./TvCanva.module.css";
 
 /** Matches the fade in TvCanva.module.css. */
@@ -22,65 +24,76 @@ const PICTURE_SIZE = {
   "--height": TV_CANVA_SIZE.height / 2,
 } as CSSProperties;
 
-/** One picture, invisible until it has fully loaded. The plates are small images of their own. */
+interface Layer {
+  /** New each time, so a picture that returns fades in again. */
+  key: number;
+  picture: TvCanvaUrls;
+  loaded: TvCanvaLoaded<HTMLImageElement>;
+}
+
+/** Holds an image that was loaded before, so it is on the screen at once. */
+function Loaded({ className, image }: { className: string; image: HTMLImageElement }) {
+  const frame = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    frame.current?.replaceChildren(image);
+  }, [image]);
+  return <div ref={frame} className={className} />;
+}
+
+/** One loaded picture, which fades in. The plates are small images of their own. */
 function Picture({
   background,
-  onReady,
-  view,
+  layer: { loaded, picture },
+  spinSeconds,
 }: {
   background: string;
-  onReady: () => void;
-  view: TvCanvaView;
+  layer: Layer;
+  spinSeconds: number;
 }) {
-  const { image, plates, spinSeconds } = view;
-  const frame = useRef<HTMLDivElement>(null);
-  const readyRef = useRef(onReady);
-  readyRef.current = onReady;
-  const [ready, setReady] = useState(false);
+  const plates = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout>;
-    async function load() {
-      try {
-        const loaded = await loadImage(image);
-        if (stopped) return;
-        frame.current?.replaceChildren(loaded);
-        setReady(true);
-        readyRef.current();
-      } catch {
-        if (!stopped) timer = setTimeout(() => void load(), RETRY_MS);
-      }
+  // Every plate turns from the moment the page opened, so its angle depends
+  // only on the clock and is the same in both pictures.
+  useLayoutEffect(() => {
+    for (const plate of Array.from(plates.current?.children ?? [])) {
+      for (const animation of plate.getAnimations()) animation.startTime = 0;
     }
-    void load();
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-    };
-  }, [image]);
+  }, [spinSeconds]);
 
   return (
-    <div className={styles.layer} style={{ background }} data-ready={ready} data-tv-canva>
+    <div className={styles.layer} style={{ background }} data-tv-canva={picture.image}>
       <div className={styles.picture} style={PICTURE_SIZE}>
-        <div ref={frame} className={styles.image} />
-        {ready && spinSeconds > 0
-          ? TV_CANVA_PLATES.map(({ left, top }, index) => (
-              <div
-                key={plates[index]}
-                className={styles.plate}
-                data-tv-plate
-                style={{
-                  left: px(left),
-                  top: px(top),
-                  width: px(TV_CANVA_PLATE_SIZE),
-                  height: px(TV_CANVA_PLATE_SIZE),
-                  animationDuration: `${spinSeconds}s`,
-                }}
-              >
-                <TvPhotoSlot photos={[plates[index]]} className={styles.plateImage} />
-              </div>
-            ))
-          : null}
+        <Loaded image={loaded.image} className={styles.image} />
+        <div ref={plates}>
+          {spinSeconds > 0
+            ? TV_CANVA_PLATES.map(({ left, top }, index) => {
+                const plate = loaded.plates[index];
+                return (
+                  <div
+                    key={picture.plates[index]}
+                    className={styles.plate}
+                    data-tv-plate
+                    style={{
+                      left: px(left),
+                      top: px(top),
+                      width: px(TV_CANVA_PLATE_SIZE),
+                      height: px(TV_CANVA_PLATE_SIZE),
+                      animationDuration: `${spinSeconds}s`,
+                    }}
+                  >
+                    {plate ? (
+                      <Loaded image={plate} className={styles.plateImage} />
+                    ) : (
+                      <TvPhotoSlot
+                        photos={[picture.plates[index]]}
+                        className={styles.plateImage}
+                      />
+                    )}
+                  </div>
+                );
+              })
+            : null}
+        </div>
       </div>
     </div>
   );
@@ -93,43 +106,55 @@ function Picture({
 export default function TvCanva({
   background,
   onShown,
-  view,
+  view: { pictures, spinSeconds, swapMinutes },
 }: {
   background: string;
   /** True once a picture covers the live menu. */
   onShown: (shown: boolean) => void;
   view: TvCanvaView;
 }) {
-  // Loaded pictures, newest last. There are two only while one fades in.
-  const [loaded, setLoaded] = useState<TvCanvaView[]>([]);
+  // Newest last. There are two only while one fades in.
+  const [layers, setLayers] = useState<Layer[]>([]);
   const shownRef = useRef(onShown);
   shownRef.current = onShown;
-  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const show = useRef<ReturnType<typeof createTvCanvaShow<HTMLImageElement>> | null>(null);
 
-  useEffect(
-    () => () => {
-      clearTimeout(timer.current);
+  useEffect(() => {
+    let key = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const controller = createTvCanvaShow({
+      load: loadImage,
+      prepare: (image) => image.decode(),
+      onShow: (picture, loaded) => {
+        shownRef.current(true);
+        const layer = { key: (key += 1), picture, loaded };
+        setLayers((all) => [...all.slice(-1), layer]);
+        clearTimeout(timer);
+        timer = setTimeout(() => setLayers([layer]), FADE_MS + 100);
+      },
+    });
+    show.current = controller;
+    return () => {
+      controller.stop();
+      clearTimeout(timer);
+      show.current = null;
+      setLayers([]);
       shownRef.current(false);
-    },
-    [],
-  );
+    };
+  }, []);
 
-  function handleReady(ready: TvCanvaView) {
-    shownRef.current(true);
-    setLoaded((all) => [...all.filter(({ image }) => image !== ready.image), ready]);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setLoaded((all) => all.slice(-1)), FADE_MS + 100);
-  }
+  useEffect(() => {
+    show.current?.update(pictures, swapMinutes);
+  }, [pictures, swapMinutes]);
 
-  const waiting = loaded.every(({ image }) => image !== view.image);
   return (
     <>
-      {(waiting ? [...loaded, view] : loaded).map((layer) => (
+      {layers.map((layer) => (
         <Picture
-          key={layer.image}
+          key={layer.key}
           background={background}
-          onReady={() => handleReady(layer)}
-          view={{ ...layer, spinSeconds: view.spinSeconds }}
+          layer={layer}
+          spinSeconds={spinSeconds}
         />
       ))}
     </>

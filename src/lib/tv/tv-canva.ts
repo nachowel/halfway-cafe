@@ -1,5 +1,5 @@
 import type { TvConfig } from "./tv-config.ts";
-import type { TvCanvaUrls, TvPhotos } from "./tv-media.ts";
+import type { TvCanvaUrls, TvImage, TvPhotos } from "./tv-media.ts";
 
 /**
  * A finished menu picture for TV 1, made in Canva. The plate positions below
@@ -25,19 +25,39 @@ export const TV_CANVA_PLATES = [
   [3370, 239],
 ].map(([left, top]) => ({ left: left + PLATE_TRIM, top: top + PLATE_TRIM }));
 
-export interface TvCanvaView extends TvCanvaUrls {
+export interface TvCanvaView {
+  /** One picture, or two that take turns. Never empty. */
+  pictures: TvCanvaUrls[];
+  swapMinutes: number;
   /** Time for one full turn of a plate; 0 keeps them still. */
   spinSeconds: number;
 }
 
-/** Null when this TV shows the live menu, also when the picture cannot be delivered. */
+type CanvaConfig = Pick<
+  TvConfig,
+  "boardMode" | "canvaImage" | "canvaImage2" | "canvaShow" | "canvaSwapMinutes" | "canvaSpinSeconds"
+>;
+
+/** The uploaded pictures this TV shows, in order. A missing one gives way to the other. */
+export function getTvCanvaImages(config: CanvaConfig): TvImage[] {
+  if (config.boardMode !== "canva") return [];
+  const { canvaImage: first, canvaImage2: second, canvaShow } = config;
+  const images = canvaShow === "second" ? [second, first] : [first, second];
+  const uploaded = images.filter((image): image is TvImage => Boolean(image));
+  return canvaShow === "both" ? uploaded : uploaded.slice(0, 1);
+}
+
+/** Null when this TV shows the live menu, also when no picture can be delivered. */
 export function getTvCanvaView(
-  config: Pick<TvConfig, "boardMode" | "canvaImage" | "canvaSpinSeconds">,
+  config: CanvaConfig,
   photos: Pick<TvPhotos, "canva">,
 ): TvCanvaView | null {
-  if (config.boardMode !== "canva" || !config.canvaImage) return null;
-  const urls = photos.canva?.[config.canvaImage.publicId];
-  return urls ? { ...urls, spinSeconds: config.canvaSpinSeconds } : null;
+  const pictures = getTvCanvaImages(config).flatMap(
+    ({ publicId }) => photos.canva?.[publicId] ?? [],
+  );
+  return pictures.length > 0
+    ? { pictures, swapMinutes: config.canvaSwapMinutes, spinSeconds: config.canvaSpinSeconds }
+    : null;
 }
 
 export function isTvCanvaSize({ width, height }: { width: number; height: number }) {

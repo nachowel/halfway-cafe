@@ -231,6 +231,7 @@ TV 1 (85 inç)                              TV 2 ve TV 3 (43 inç)
 - **Yüklenen görseller:** her biri için çerçeveli, çerçevesiz veya yuvarlak tabak seçilir. Şeffaf PNG ve WebP kendiliğinden çerçevesiz gelir.
 - **Kendi fotoğraflarımız:** 16 ürünün gerçek fotoğrafı `public/tv/own` içindedir. Yalnızca arka plan, ışık, renk ve kadraj düzenlendi. Diğer ürünler geçici olarak sitedeki görseli kullanır. Liste: [TV-MISSING-PHOTOS.md](TV-MISSING-PHOTOS.md).
 - **Ürün fotoğrafları:** Media bölümündeki "Photo of each product" panelinde 108 ürünün her birinin görseli ayrı ayrı değiştirilir ve geri alınır.
+- **İki Canva resmi:** TV 1'de Picture 1 ve isteğe bağlı Picture 2 vardır. Yalnız biri gösterilir veya 1, 5, 10 ya da 30 dakikada bir dönüşürler (varsayılan 1). Yeni resim tabaklarıyla birlikte tamamen yüklenmeden geçiş olmaz; yüklenemezse ekrandaki kalır ve dakikada bir yeniden denenir (`tv-canva-show.ts`). Dosyalar bir kez indirilir ve resim değiştirilene kadar bellekte tutulur. Tabakların açısı ortak saatten gelir, bu yüzden geçişte iki resmin tabakları aynı açıdadır. Önceden kayıtlı tek resim Picture 1 olur.
 - **Varsayılan tema:** Petrol. Yeni tasarımdan önce kaydedilmiş `charcoal` ayarı kendiliğinden Petrol olur. Sonradan seçilen Charcoal korunur.
 
 ### 5.5 Medya ve animasyon

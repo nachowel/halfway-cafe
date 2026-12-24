@@ -78,6 +78,10 @@ export const TV_BOARD_MODES = ["live", "canva"] as const;
 export type TvBoardMode = (typeof TV_BOARD_MODES)[number];
 /** Time for one full turn of a plate on that picture; 0 is off. */
 export const TV_CANVA_SPIN_SECONDS = [0, 60, 120] as const;
+/** Which of the two pictures is on the screen; "both" lets them take turns. */
+export const TV_CANVA_SHOWS = ["first", "second", "both"] as const;
+/** How long each picture stays while they take turns. */
+export const TV_CANVA_SWAP_MINUTES = [1, 5, 10, 30] as const;
 
 export const TV_MENU_SECONDS = { min: 10, max: 900, default: 60 } as const;
 /** How long one promotion stays. */
@@ -151,7 +155,11 @@ export interface TvConfig {
   backdropStrength: number;
   /** Always "live" on TV 2 and TV 3. */
   boardMode: TvBoardMode;
+  /** Picture 1, and the optional Picture 2. */
   canvaImage: TvImage | null;
+  canvaImage2: TvImage | null;
+  canvaShow: (typeof TV_CANVA_SHOWS)[number];
+  canvaSwapMinutes: (typeof TV_CANVA_SWAP_MINUTES)[number];
   canvaSpinSeconds: (typeof TV_CANVA_SPIN_SECONDS)[number];
 }
 
@@ -199,6 +207,9 @@ export function defaultTvConfig(screen: TvScreenId): TvConfig {
     backdropStrength: TV_STRENGTH.default,
     boardMode: "live",
     canvaImage: null,
+    canvaImage2: null,
+    canvaShow: "first",
+    canvaSwapMinutes: 1,
     canvaSpinSeconds: 120,
   };
 }
@@ -282,6 +293,13 @@ export function normalizeTvConfig(value: unknown, screen: TvScreenId): TvConfig 
     backdropStrength: numberOr(input.backdropStrength, TV_STRENGTH),
     boardMode: screen === "1" ? pick(TV_BOARD_MODES, input.boardMode, defaults.boardMode) : "live",
     canvaImage: screen === "1" ? normalizeTvImage(input.canvaImage) : null,
+    canvaImage2: screen === "1" ? normalizeTvImage(input.canvaImage2) : null,
+    canvaShow: pick(TV_CANVA_SHOWS, input.canvaShow, defaults.canvaShow),
+    canvaSwapMinutes: pick(
+      TV_CANVA_SWAP_MINUTES,
+      input.canvaSwapMinutes,
+      defaults.canvaSwapMinutes,
+    ),
     canvaSpinSeconds: pick(
       TV_CANVA_SPIN_SECONDS,
       input.canvaSpinSeconds,
@@ -303,7 +321,8 @@ export function parseTvConfig(value: string | null | undefined, screen: TvScreen
 export function resetTvDesign(config: TvConfig, screen: TvScreenId): TvConfig {
   const { displayMode, menuSeconds, categorySlugs, itemOrder, hiddenItemIds, media, backdrop } =
     config;
-  const { boardMode, canvaImage, canvaSpinSeconds } = config;
+  const { boardMode, canvaImage, canvaImage2, canvaShow, canvaSwapMinutes, canvaSpinSeconds } =
+    config;
   return {
     ...defaultTvConfig(screen),
     displayMode,
@@ -315,6 +334,9 @@ export function resetTvDesign(config: TvConfig, screen: TvScreenId): TvConfig {
     backdrop,
     boardMode,
     canvaImage,
+    canvaImage2,
+    canvaShow,
+    canvaSwapMinutes,
     canvaSpinSeconds,
   };
 }

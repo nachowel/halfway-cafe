@@ -8,7 +8,7 @@ import {
   getTvCanvaView,
   isTvCanvaSize,
 } from "./tv-canva.ts";
-import { defaultTvConfig } from "./tv-config.ts";
+import { defaultTvConfig, type TvConfig } from "./tv-config.ts";
 import { getTvCanvaUrls } from "./tv-media-core.ts";
 
 const IMAGE = {
@@ -43,7 +43,11 @@ test("the live menu shows unless the mode, the picture and its address are all t
   const urls = { image: "a", plates: ["b"] };
   const canva = { [IMAGE.publicId]: urls };
   const config = { ...defaultTvConfig("1"), boardMode: "canva" as const, canvaImage: IMAGE };
-  assert.deepEqual(getTvCanvaView(config, { canva }), { ...urls, spinSeconds: 120 });
+  assert.deepEqual(getTvCanvaView(config, { canva }), {
+    pictures: [urls],
+    swapMinutes: 1,
+    spinSeconds: 120,
+  });
   assert.equal(getTvCanvaView({ ...config, boardMode: "live" }, { canva }), null);
   assert.equal(getTvCanvaView({ ...config, canvaImage: null }, { canva }), null);
   assert.equal(getTvCanvaView(config, { canva: {} }), null);
@@ -54,4 +58,30 @@ test("only the exact picture size is accepted", () => {
   assert.ok(isTvCanvaSize({ width: 3840, height: 2150 }));
   assert.ok(!isTvCanvaSize({ width: 3840, height: 2160 }));
   assert.ok(!isTvCanvaSize({ width: 1920, height: 1075 }));
+});
+
+test("the choice decides which pictures show, and a missing one gives way", () => {
+  const second = { ...IMAGE, publicId: "halfway-cafe/tv/menu-2" };
+  const canva = {
+    [IMAGE.publicId]: { image: "one", plates: [] },
+    [second.publicId]: { image: "two", plates: [] },
+  };
+  const shown = (changes: Partial<TvConfig>) =>
+    getTvCanvaView(
+      {
+        ...defaultTvConfig("1"),
+        boardMode: "canva",
+        canvaImage: IMAGE,
+        canvaImage2: second,
+        ...changes,
+      },
+      { canva },
+    )?.pictures.map(({ image }) => image);
+  assert.deepEqual(shown({}), ["one"]);
+  assert.deepEqual(shown({ canvaShow: "second" }), ["two"]);
+  assert.deepEqual(shown({ canvaShow: "both" }), ["one", "two"]);
+  assert.deepEqual(shown({ canvaShow: "both", canvaImage2: null }), ["one"]);
+  assert.deepEqual(shown({ canvaShow: "second", canvaImage2: null }), ["one"]);
+  assert.deepEqual(shown({ canvaImage: null }), ["two"]);
+  assert.equal(shown({ canvaImage: null, canvaImage2: null }), undefined);
 });

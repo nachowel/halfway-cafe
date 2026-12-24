@@ -6,7 +6,7 @@ import styles from "./TvStage.module.css";
 
 const FADE_MS = 1200;
 const LOAD_TIMEOUT_MS = 45_000;
-export const RETRY_MS = 60_000;
+const RETRY_MS = 60_000;
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 

@@ -220,6 +220,17 @@ test("only TV 1 can show a Canva picture, and a reset keeps it", () => {
   assert.equal(normalizeTvConfig(input, "2").boardMode, "live");
   assert.equal(normalizeTvConfig(input, "3").canvaImage, null);
 
+  // The single picture saved above became Picture 1, shown alone.
+  const two = { ...input, canvaImage2: canvaImage, canvaShow: "both", canvaSwapMinutes: 10 };
+  assert.deepEqual(normalizeTvConfig(two, "1"), { ...defaultTvConfig("1"), ...two });
+  assert.deepEqual(resetTvDesign(normalizeTvConfig(two, "1"), "1"), {
+    ...defaultTvConfig("1"),
+    ...two,
+  });
+  assert.equal(normalizeTvConfig(two, "2").canvaImage2, null);
+  const wrong = normalizeTvConfig({ ...two, canvaShow: "all", canvaSwapMinutes: 60 }, "1");
+  assert.deepEqual([wrong.canvaShow, wrong.canvaSwapMinutes], ["first", 1]);
+
   const broken = normalizeTvConfig({ boardMode: "pdf", canvaSpinSeconds: 5 }, "1");
   assert.equal(broken.boardMode, "live");
   assert.equal(broken.canvaSpinSeconds, 120);
