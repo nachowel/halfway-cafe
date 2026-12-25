@@ -77,6 +77,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "monthly",
     },
     {
+      url: "https://halfwaycafe.co.uk/takeaway-deals-sidcup",
+      priority: 0.8,
+      changeFrequency: "monthly",
+    },
+    {
+      url: "https://halfwaycafe.co.uk/lunch-sidcup",
+      priority: 0.8,
+      changeFrequency: "monthly",
+    },
+    {
       url: "https://halfwaycafe.co.uk/bacon-sandwich-sidcup",
       priority: 0.8,
       changeFrequency: "monthly",

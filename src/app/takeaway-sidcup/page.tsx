@@ -55,7 +55,7 @@ const faqs = [
   {
     question: "Where can I get takeaway breakfast in Sidcup?",
     answer:
-      "Halfway Cafe at 176 Halfway Street, Sidcup DA15 8DJ. We're open Monday to Friday from 7am, Saturday from 8am, Sunday from 9am. No pre-ordering needed — just walk in.",
+      "Halfway Cafe at 176 Halfway Street, Sidcup DA15 8DJ. We're open Monday to Friday from 7am, Saturday from 8am, Sunday from 9am. Walk in, or call ahead on 020 3343 5303.",
   },
   {
     question: "What takeaway food does Halfway Cafe serve?",
@@ -65,7 +65,7 @@ const faqs = [
   {
     question: "Do I need to order in advance for takeaway?",
     answer:
-      "No. Just walk in and order at the counter. Everything is cooked fresh to order.",
+      "No. You can walk in and order at the counter, or call 020 3343 5303 first and collect. Everything is cooked fresh to order.",
   },
 ];
 
@@ -119,8 +119,8 @@ export default function TakeawaySidcupPage() {
             </h1>
             <p className="mt-5 font-inter text-[17px] leading-8 text-text-mid md:text-lg md:leading-9">
               Hot food ready to go from Halfway Cafe on Halfway Street — full
-              English, sandwiches, burgers and proper coffee. No pre-ordering,
-              just walk in.
+              English, sandwiches, burgers and proper coffee. Walk in, or
+              call ahead and collect.
             </p>
 
             <div className="mt-6 flex flex-col gap-3 sm:flex-row">
@@ -191,7 +191,7 @@ export default function TakeawaySidcupPage() {
             <li>• Cooked fresh to order — no reheated food</li>
             <li>• Free street parking on Halfway Street</li>
             <li>• Open from 7am Monday to Friday, 8am on Saturdays</li>
-            <li>• No pre-ordering needed — walk in and order</li>
+            <li>• Walk in and order, or call ahead on 020 3343 5303</li>
           </ul>
         </div>
       </section>
@@ -238,6 +238,17 @@ export default function TakeawaySidcupPage() {
             More from Halfway Cafe
           </h2>
           <div className="mt-6 grid gap-4 md:grid-cols-3 md:gap-5">
+            <article className="rounded-xl bg-parchment-dark p-5">
+              <Link
+                href="/takeaway-deals-sidcup"
+                className="font-playfair text-2xl font-bold text-accent no-underline transition-colors duration-200 hover:text-accent-dark"
+              >
+                Takeaway Deals in Sidcup
+              </Link>
+              <p className="mt-3 font-inter text-sm leading-7 text-text-mid">
+                Call, collect and pay less than on Just Eat.
+              </p>
+            </article>
             <article className="rounded-xl bg-parchment-dark p-5">
               <Link
                 href="/breakfast-sidcup"
@@ -302,7 +313,7 @@ export default function TakeawaySidcupPage() {
             Ready for a proper takeaway from Sidcup&apos;s favourite cafe?
           </h2>
           <p className="mx-auto mt-5 max-w-[48rem] font-inter text-base leading-8 text-white/90 md:text-lg">
-            Walk in any time — no booking, no pre-ordering needed.
+            Walk in any time, or call 020 3343 5303 and collect.
           </p>
 
           <div className="mt-8 flex flex-col gap-3 md:flex-row md:justify-center md:gap-5">

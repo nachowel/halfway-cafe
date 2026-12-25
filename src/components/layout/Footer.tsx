@@ -44,6 +44,8 @@ const exploreSidcupLinks = [
   { href: "/brunch-sidcup", label: "Brunch in Sidcup" },
   { href: "/full-english-breakfast-sidcup", label: "Full English Breakfast in Sidcup" },
   { href: "/takeaway-sidcup", label: "Takeaway in Sidcup" },
+  { href: "/takeaway-deals-sidcup", label: "Takeaway Deals in Sidcup" },
+  { href: "/lunch-sidcup", label: "Lunch in Sidcup" },
   { href: "/bacon-sandwich-sidcup", label: "Bacon Sandwich in Sidcup" },
   { href: "/pancakes-sidcup", label: "Pancakes in Sidcup" },
   { href: "/eggs-benedict-sidcup", label: "Eggs Benedict in Sidcup" },
