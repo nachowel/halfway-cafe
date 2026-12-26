@@ -69,7 +69,7 @@ const faqSchema = {
       name: "Can I bring my dog?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Yes, dogs are welcome at our outside table. Outdoor seating is limited, so give us a call on 020 3343 5303 if you'd like to check it's free.",
+        text: "Guide dogs and other assistance dogs are welcome inside. Other dogs are welcome at our outside table. Outdoor seating is limited, so give us a call on 020 3343 5303 if you'd like to check it's free.",
       },
     },
     {
