@@ -58,6 +58,22 @@ const faqSchema = {
     },
     {
       "@type": "Question",
+      name: "Do you have outdoor seating?",
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: "Yes, but it's limited. In winter we put out one table with two chairs, first come, first served. The rest of our seating is indoors.",
+      },
+    },
+    {
+      "@type": "Question",
+      name: "Can I bring my dog?",
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: "Yes, dogs are welcome at our outside table. Outdoor seating is limited, so give us a call on 020 3343 5303 if you'd like to check it's free.",
+      },
+    },
+    {
+      "@type": "Question",
       name: "Do you cater for vegetarians?",
       acceptedAnswer: {
         "@type": "Answer",

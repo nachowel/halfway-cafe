@@ -42,7 +42,7 @@ const faqs = [
   {
     question: "Do you serve roast dinners?",
     answer:
-      "Yes. Choose lamb, beef or chicken with roast potatoes and vegetables for £12.90.",
+      "Yes, every day, including Sundays. Choose lamb, beef or chicken with roast potatoes and vegetables for £12.90.",
   },
   {
     question: "Do you have vegetarian lunches?",
@@ -164,7 +164,7 @@ export default function LunchSidcupPage() {
         <div className={cardClass}>
           <h2 className={headingClass}>Roast Dinner in Sidcup</h2>
           <p className={bodyClass}>
-            Pick lamb, beef or chicken. It comes with roast potatoes and vegetables for £12.90. Eat in, or call ahead and collect it.
+            We serve roast dinners every day, not just on Sundays. Pick lamb, beef or chicken. It comes with roast potatoes and vegetables for £12.90. For Sunday roast, we&apos;re open from 9:00am to 2:00pm.
           </p>
         </div>
       </section>

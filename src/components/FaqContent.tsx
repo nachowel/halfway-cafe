@@ -35,6 +35,16 @@ const faqs = [
       "Yes, we offer takeaway on all menu items. Simply ask at the counter and we'll have everything packed and ready for you.",
   },
   {
+    question: "Do you have outdoor seating?",
+    answer:
+      "Yes, but it's limited. In winter we put out one table with two chairs, first come, first served. The rest of our seating is indoors.",
+  },
+  {
+    question: "Can I bring my dog?",
+    answer:
+      "Yes, dogs are welcome at our outside table. Outdoor seating is limited, so give us a call on 020 3343 5303 if you'd like to check it's free.",
+  },
+  {
     question: "Do you cater for vegetarians?",
     answer:
       "Yes — we have vegetarian options on our menu, including vegetarian breakfasts and light bites. Just let us know when ordering and we'll be happy to help.",
