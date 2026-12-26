@@ -61,6 +61,21 @@ const featuredBreakfastItems = [
   },
 ];
 
+// Keep these prices in step with the menu in the admin panel.
+const valueBreakfasts = [
+  { name: "Set Breakfast 1: egg, 2 bacon, sausage and beans", price: "£9.00" },
+  { name: "Create your own: any 3 items", price: "£6.20" },
+  { name: "2 eggs on 2 toast", price: "£5.50" },
+  { name: "Beans on 2 toast", price: "£4.50" },
+];
+
+const meatFreeBreakfasts = [
+  { name: "Avocado Breakfast: 2 scrambled eggs, halloumi, avocado, mushrooms and tomato", price: "£11.50" },
+  { name: "Cheese or mushroom omelette with chips and beans", price: "£9.50" },
+  { name: "Create your own: any 5 items", price: "£8.50" },
+  { name: "2 poached eggs on 2 toast", price: "£5.50" },
+];
+
 const faqs = [
   {
     question: "Do you serve breakfast every day in Sidcup?",
@@ -94,6 +109,16 @@ const faqs = [
   {
     question: "Is there parking nearby?",
     answer: "Yes - free street parking is available near the cafe.",
+  },
+  {
+    question: "How much is breakfast at Halfway Cafe?",
+    answer:
+      "Set breakfasts start at £9.00 with tea or coffee included. Eggs on toast cost £5.50 and beans on toast £4.50.",
+  },
+  {
+    question: "Do you have vegetarian breakfasts?",
+    answer:
+      "Yes. Try the Avocado Breakfast, a cheese or mushroom omelette, or build your own plate. We cook meat in the same kitchen, so please tell us about any dietary needs before you order.",
   },
   {
     question: "Which nearby areas do you serve?",
@@ -310,6 +335,56 @@ export default function BreakfastSidcupPage() {
             </p>
             <p className="mt-3 font-inter text-[15px] leading-7 text-text-mid">
               Perfect for families and local catch-ups across Sidcup, Bexley, and Welling.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section className="mx-auto mt-14 max-w-[84rem] px-4 md:mt-20 md:px-8">
+        <div className="grid gap-6 md:grid-cols-2">
+          <article className="rounded-xl border border-border bg-white p-7 shadow-[0_12px_30px_rgba(26,26,26,0.08)] md:p-8">
+            <h2 className="font-playfair text-3xl font-bold text-ink md:text-4xl">
+              Good-Value Breakfast in Sidcup
+            </h2>
+            <p className="mt-4 font-inter text-[15px] leading-7 text-text-mid">
+              A set breakfast starts at £9.00, and tea or coffee is included. After
+              something smaller? Eggs or beans on toast cost less.
+            </p>
+            <ul className="mt-4 space-y-3 font-inter text-[15px] text-text-mid">
+              {valueBreakfasts.map((item) => (
+                <li key={item.name} className="flex justify-between gap-4 border-b border-border pb-3">
+                  <span>{item.name}</span>
+                  <span className="font-bold text-accent">{item.price}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-4 font-inter text-[15px] leading-7 text-text-mid">
+              Collecting?{" "}
+              <Link href="/takeaway-deals-sidcup" className="text-accent underline hover:text-accent/80">
+                See how much you save by ordering direct
+              </Link>
+              .
+            </p>
+          </article>
+          <article className="rounded-xl border border-border bg-white p-7 shadow-[0_12px_30px_rgba(26,26,26,0.08)] md:p-8">
+            <h2 className="font-playfair text-3xl font-bold text-ink md:text-4xl">
+              Vegetarian Breakfast in Sidcup
+            </h2>
+            <p className="mt-4 font-inter text-[15px] leading-7 text-text-mid">
+              Not eating meat? Pick one of these, or build your own plate from eggs,
+              beans, mushrooms, tomatoes and hash browns.
+            </p>
+            <ul className="mt-4 space-y-3 font-inter text-[15px] text-text-mid">
+              {meatFreeBreakfasts.map((item) => (
+                <li key={item.name} className="flex justify-between gap-4 border-b border-border pb-3">
+                  <span>{item.name}</span>
+                  <span className="font-bold text-accent">{item.price}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-4 font-inter text-[15px] leading-7 text-text-mid">
+              We cook meat in the same kitchen, so please tell us about any dietary
+              needs or allergies before you order.
             </p>
           </article>
         </div>

@@ -123,7 +123,7 @@ export default function LocationSection() {
             </div>
 
             <div className="mt-6 space-y-1.5 font-lora text-sm italic text-ink-light">
-              <p>📍 Located in Sidcup town centre</p>
+              <p>📍 On Halfway Street, Sidcup DA15</p>
             </div>
           </div>
 

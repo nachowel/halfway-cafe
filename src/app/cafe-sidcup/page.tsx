@@ -79,6 +79,15 @@ const faqs = [
       "Yes, we offer takeaway across the menu, including coffee, breakfast items, and hot meals.",
   },
   {
+    question: "Is there parking near the cafe?",
+    answer:
+      "Yes. There is free street parking on Halfway Street and nearby roads.",
+  },
+  {
+    question: "Are you open on Sundays?",
+    answer: "Yes, we open every Sunday from 9:00am to 2:00pm.",
+  },
+  {
     question: "Are you close to Sidcup Station?",
     answer:
       "Yes, we're a short drive or quick bus route away. See our cafe near station page for details.",
@@ -242,6 +251,36 @@ export default function CafeSidcupPage() {
               </Link>
             </article>
           ))}
+        </div>
+      </section>
+
+      <section className="mx-auto mt-12 max-w-7xl px-4 md:mt-16 md:px-8">
+        <div className="grid gap-5 md:grid-cols-2">
+          <article className="rounded-xl bg-white p-6 shadow-sm md:p-8">
+            <h2 className="font-playfair text-3xl font-bold text-ink">
+              Cafe with Free Parking Nearby
+            </h2>
+            <p className="mt-4 font-inter text-base leading-8 text-text-mid">
+              Driving over? There&apos;s free street parking on Halfway Street and the
+              roads around it. Park up, walk in and sit down for breakfast or a coffee.
+            </p>
+          </article>
+          <article className="rounded-xl bg-white p-6 shadow-sm md:p-8">
+            <h2 className="font-playfair text-3xl font-bold text-ink">
+              Open on Sundays
+            </h2>
+            <p className="mt-4 font-inter text-base leading-8 text-text-mid">
+              We&apos;re open every Sunday from 9:00am to 2:00pm. Come in for a{" "}
+              <Link href="/full-english-breakfast-sidcup" className="text-accent underline hover:text-accent/80">
+                full English
+              </Link>
+              ,{" "}
+              <Link href="/pancakes-sidcup" className="text-accent underline hover:text-accent/80">
+                pancakes
+              </Link>{" "}
+              or just a coffee. No booking needed.
+            </p>
+          </article>
         </div>
       </section>
 
