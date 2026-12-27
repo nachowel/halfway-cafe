@@ -32,10 +32,8 @@
   --color-red-dark: var(--color-accent-dark);
   --color-bg-muted: var(--color-bg-soft);
 
-  /* Font families (set by next/font in layout.tsx) */
-  --font-playfair: "Playfair Display", serif;
-  --font-inter: "Inter", sans-serif;
-  --font-mono: "DM Mono", monospace;
+  /* next/font sets --font-playfair, --font-inter and --font-mono in layout.tsx.
+     Do not set them here: this would replace the fonts that are loaded. */
   --font-lora: var(--font-inter);
   --font-baskerville: var(--font-inter);
 }

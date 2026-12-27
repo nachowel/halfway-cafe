@@ -30,6 +30,11 @@ export default function AppChrome({
     return <>{children}</>;
   }
 
+  // Opened from the QR code at the table: the menu has its own navigation.
+  if (pathname === "/qr-menu") {
+    return <main>{children}</main>;
+  }
+
   if (isAdminRoute) {
     return <main className="overflow-x-clip">{children}</main>;
   }

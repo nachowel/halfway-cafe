@@ -1,11 +1,16 @@
+import { ChevronRight, LayoutGrid } from "lucide-react";
 import type { Metadata } from "next";
+import Image from "next/image";
 
-import {
-  formatQrMenuPrice,
-  getQrMenuPriceOptions,
-  type QrMenuProduct,
-} from "@/lib/qr-menu-data";
+import { SET_BREAKFAST_NOTE } from "@/lib/menu-notes";
+import { formatQrMenuPrice, getQrMenuPriceOptions } from "@/lib/qr-menu-data";
 import { getQrMenuData } from "@/lib/qr-menu.server";
+import {
+  buildQrMenuSection,
+  orderQrCategories,
+  type QrMenuRow,
+  type QrMenuSection,
+} from "@/lib/qr-menu-view";
 
 export const dynamic = "force-dynamic";
 
@@ -25,56 +30,229 @@ export const metadata: Metadata = {
   },
 };
 
-function ProductPrices({ product }: { product: QrMenuProduct }) {
-  const prices = getQrMenuPriceOptions(product);
+/** One photo per category. A category without one shows only its name. */
+const CATEGORY_PHOTOS: Record<string, string> = {
+  breakfast: "/tv/own/all-day-breakfast.webp",
+  "create-your-own-breakfast": "/tv/own/set4.webp",
+  "alternative-breakfasts": "/tv/cutouts/extras-egg.webp",
+  omelettes: "/tv/own/ham-omelette.webp",
+  "pancakes-eggs": "/tv/own/pancake-breakfast-1.webp",
+  sandwiches: "/tv/cutouts/sandwiches-bacon.webp",
+  burgers: "/tv/cutouts/burgers-halfpounder.webp",
+  "jacket-potatoes": "/tv/own/jacket-cheese-beans.webp",
+  lunch: "/tv/own/lasagne.webp",
+  panini: "/tv/cutouts/paninis-hampanini.webp",
+  "sides-extras": "/tv/cutouts/extras-chips.webp",
+  drinks: "/tv/cutouts/drinks-cappucino.webp",
+  "kids-menu": "/tv/cutouts/kids-burger.webp",
+  salads: "/images/qr/salad.webp",
+};
 
-  if (prices.length === 1 && prices[0].label === null) {
-    return (
-      <p className="shrink-0 font-inter text-[15px] font-bold text-[#9a6b18] sm:text-base">
-        {formatQrMenuPrice(prices[0].value)}
-      </p>
-    );
-  }
+/**
+ * The address decides what is on screen: "#burgers" shows only the burgers,
+ * anything else shows the categories. This works before any JavaScript loads,
+ * and the phone's back button returns to the categories.
+ */
+const VIEW_STYLES = `
+  html { scroll-behavior: auto; }
+  .qr-section { display: none; scroll-margin-top: 100vh; }
+  .qr-section:target { display: block; }
+  .qr-section:target ~ .qr-home { display: none; }
+`;
 
-  return (
-    <dl
-      className="mt-3 grid grid-cols-3 gap-x-3 gap-y-2 border-t border-[#ded3bd] pt-3"
-      aria-label={`${product.name} prices`}
-    >
-      {prices.map((price) => (
-        <div key={price.label} className="min-w-0">
-          <dt className="font-inter text-[10px] font-bold uppercase tracking-[0.12em] text-[#5f6f66] sm:text-[11px]">
-            {price.label}
-          </dt>
-          <dd className="mt-0.5 font-inter text-sm font-bold text-[#9a6b18] sm:text-[15px]">
-            {formatQrMenuPrice(price.value)}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
+const FOCUS_RING =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b8872e] focus-visible:ring-offset-2";
+const PRICE_CLASS = "font-inter text-base font-bold tabular-nums text-[#8a5a0c]";
 
 function MenuUnavailable() {
   return (
-    <main className="qr-menu-page min-h-screen bg-[#f6f0e2] px-4 py-16 text-[#17352b]">
-      <div className="mx-auto max-w-xl rounded-3xl border border-[#d9caa8] bg-[#fffaf0] p-8 text-center shadow-[0_16px_40px_rgba(20,56,45,0.08)]">
-        <p className="font-inter text-xs font-bold uppercase tracking-[0.2em] text-[#9a6b18]">
-          Halfway Cafe
-        </p>
-        <h1 className="mt-3 font-playfair text-3xl font-bold">Menu temporarily unavailable</h1>
-        <p className="mt-4 font-inter text-sm leading-6 text-[#50645b]">
-          We could not load the current prices safely. Please speak to a member of staff for
-          today&apos;s menu.
+    <div className="min-h-screen bg-[#f6f0e2] px-4 py-16 text-[#17352b]">
+      <div className="mx-auto max-w-md text-center">
+        <h1 className="font-playfair text-3xl font-bold">Menu temporarily unavailable</h1>
+        <p className="mt-4 font-inter text-base leading-6 text-[#50645b]">
+          We could not load the current prices. Please speak to a member of staff for today&apos;s
+          menu.
         </p>
         <a
           href="/menu"
-          className="mt-6 inline-flex rounded-full bg-[#173f32] px-5 py-3 font-inter text-sm font-bold text-white no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b8872e] focus-visible:ring-offset-2"
+          className={`mt-6 inline-flex h-12 items-center rounded-full bg-[#14382d] px-6 font-inter text-sm font-bold text-white no-underline hover:text-white ${FOCUS_RING}`}
         >
           View the main menu
         </a>
       </div>
-    </main>
+    </div>
+  );
+}
+
+function CategoryTile({ section, wide }: { section: QrMenuSection; wide: boolean }) {
+  const photo = CATEGORY_PHOTOS[section.slug];
+
+  return (
+    <li className={wide ? "col-span-2" : undefined}>
+      <a
+        href={`#${section.slug}`}
+        className={`flex h-full min-h-[96px] items-center rounded-2xl border border-[#dccfae] bg-[#fffaf0] px-1.5 py-2 text-center no-underline active:bg-[#f3e6c4] ${
+          wide ? "gap-2" : "flex-col"
+        } ${FOCUS_RING}`}
+      >
+        {photo ? (
+          <span className={`relative block flex-1 ${wide ? "h-full" : "min-h-[48px] w-full"}`}>
+            <Image
+              src={photo}
+              alt=""
+              fill
+              loading="eager"
+              sizes={wide ? "240px" : "120px"}
+              className="object-contain"
+            />
+          </span>
+        ) : null}
+        <span
+          className={`flex min-h-[32px] items-center justify-center font-inter font-bold leading-4 text-[#17352b] ${
+            wide ? "flex-1 text-lg" : `text-[13px] ${photo ? "mt-1" : "flex-1"}`
+          }`}
+        >
+          {section.name}
+        </span>
+      </a>
+    </li>
+  );
+}
+
+function MenuRow({ row, section }: { row: QrMenuRow; section: QrMenuSection }) {
+  const { product, description, prices } = row;
+  const hasColumns = section.priceLabels.length > 0;
+
+  return (
+    <li
+      data-qr-product-id={product.id}
+      className="flex items-baseline justify-between gap-4 border-b border-[#ded3bd] py-3"
+    >
+      <div className="min-w-0 flex-1">
+        <h3 className="font-inter text-base font-semibold leading-snug">{product.name}</h3>
+        {description ? (
+          <p className="mt-0.5 font-inter text-sm leading-5 text-[#50645b]">{description}</p>
+        ) : null}
+      </div>
+      {hasColumns ? (
+        <div className="flex shrink-0">
+          {prices.map((price, index) => (
+            <p key={section.priceLabels[index]} className={`${PRICE_CLASS} w-[72px] text-right`}>
+              <span className="sr-only">{section.priceLabels[index]} </span>
+              {formatQrMenuPrice(price)}
+            </p>
+          ))}
+        </div>
+      ) : (
+        <div className="shrink-0 text-right">
+          {getQrMenuPriceOptions(product).map((option) => (
+            <p key={option.label ?? "price"} className={PRICE_CLASS}>
+              {option.label ? (
+                <span className="mr-2 text-sm font-medium text-[#50645b]">{option.label}</span>
+              ) : null}
+              {formatQrMenuPrice(option.value)}
+            </p>
+          ))}
+        </div>
+      )}
+    </li>
+  );
+}
+
+function CategorySection({ section, next }: { section: QrMenuSection; next?: QrMenuSection }) {
+  const photo = CATEGORY_PHOTOS[section.slug];
+  const note = section.slug === "breakfast" ? SET_BREAKFAST_NOTE : section.note;
+
+  return (
+    <section
+      id={section.slug}
+      data-qr-category={section.slug}
+      aria-labelledby={`${section.slug}-heading`}
+      className="qr-section min-h-screen pb-28"
+    >
+      <div className="bg-[#14382d] text-white">
+        <div className="mx-auto flex min-h-[104px] max-w-2xl items-center justify-between gap-4 px-4 py-3">
+          <div className="min-w-0">
+            <h2
+              id={`${section.slug}-heading`}
+              className="font-playfair text-[28px] font-bold leading-tight"
+            >
+              {section.name}
+            </h2>
+            {note ? (
+              <p className="mt-1 font-inter text-sm leading-5 text-[#dfeae3]">{note}</p>
+            ) : null}
+          </div>
+          {photo ? (
+            <span className="relative block h-20 w-28 shrink-0">
+              <Image src={photo} alt="" fill sizes="120px" className="object-contain" />
+            </span>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-2xl px-4 pt-1">
+        {section.priceLabels.length > 0 ? (
+          <div aria-hidden="true" className="flex items-end justify-end pt-3">
+            {section.priceLabels.map((label) => (
+              <span
+                key={label}
+                className="w-[72px] text-right font-inter text-xs font-medium leading-4 text-[#50645b]"
+              >
+                {label}
+              </span>
+            ))}
+          </div>
+        ) : null}
+
+        {section.rows.length > 0 ? (
+          <ul>
+            {section.rows.map((row) => (
+              <MenuRow key={row.product.id} row={row} section={section} />
+            ))}
+          </ul>
+        ) : (
+          <p className="py-6 font-inter text-base text-[#50645b]">
+            Please ask a member of staff about today&apos;s selection.
+          </p>
+        )}
+        <AllergyNote className="mt-5" />
+      </div>
+
+      <nav
+        aria-label="Menu"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-[#dccfae] bg-[#fffaf0] px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]"
+      >
+        <div className="mx-auto flex max-w-2xl gap-2.5">
+          <a
+            href="#categories"
+            className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-[#14382d] px-4 font-inter text-[15px] font-bold text-white no-underline hover:text-white ${FOCUS_RING}`}
+          >
+            <LayoutGrid aria-hidden="true" className="h-[18px] w-[18px]" />
+            All categories
+          </a>
+          {next ? (
+            <a
+              href={`#${next.slug}`}
+              className={`flex h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-full border border-[#14382d] px-3 text-center font-inter text-sm font-bold leading-4 text-[#14382d] no-underline hover:text-[#14382d] ${FOCUS_RING}`}
+            >
+              <span className="sr-only">Next: </span>
+              {next.name}
+              <ChevronRight aria-hidden="true" className="h-[18px] w-[18px] shrink-0" />
+            </a>
+          ) : null}
+        </div>
+      </nav>
+    </section>
+  );
+}
+
+function AllergyNote({ className = "" }: { className?: string }) {
+  return (
+    <p className={`text-center font-inter text-[13px] leading-[18px] text-[#50645b] ${className}`}>
+      <strong className="text-[#17352b]">Allergies?</strong> Please tell our staff before ordering.
+      Our kitchen handles common allergens.
+    </p>
   );
 }
 
@@ -85,155 +263,33 @@ export default async function QrMenuPage() {
     return <MenuUnavailable />;
   }
 
-  const productCount = result.categories.reduce(
-    (count, category) => count + category.products.length,
-    0,
-  );
+  const sections = orderQrCategories(result.categories).map(buildQrMenuSection);
+  // A wide first tile fills the gap that an even three-column grid would leave.
+  const wideFirst = sections.length % 3 === 2;
 
   return (
-    <div className="qr-menu-page min-h-screen bg-[#f6f0e2] text-[#17352b]">
-      <style>{`
-        body:has(.qr-menu-page),
-        main:has(> .qr-menu-page) {
-          overflow-x: clip;
-        }
-      `}</style>
-      <a
-        href="#qr-menu-content"
-        className="sr-only z-[70] rounded-md bg-white px-4 py-3 font-inter font-bold text-[#173f32] focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
-      >
-        Skip to menu items
-      </a>
+    <div className="bg-[#f6f0e2] text-[#17352b]">
+      <style>{VIEW_STYLES}</style>
 
-      <header className="overflow-hidden bg-[#14382d] text-white">
-        <div className="mx-auto max-w-4xl px-4 pb-9 pt-8 sm:px-6 sm:pb-12 sm:pt-10">
-          <div className="flex items-center justify-between gap-4">
-            <a
-              href="/"
-              className="font-inter text-[11px] font-bold uppercase tracking-[0.2em] text-[#e4c16f] no-underline hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e4c16f] focus-visible:ring-offset-4 focus-visible:ring-offset-[#14382d]"
-            >
-              Halfway Cafe
-            </a>
-            <span className="font-inter text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70">
-              Sidcup · DA15
-            </span>
-          </div>
+      {/* Sections come first so that an open one can hide the categories after it. */}
+      {sections.map((section, index) => (
+        <CategorySection key={section.id} section={section} next={sections[index + 1]} />
+      ))}
 
-          <div className="mt-10 max-w-2xl">
-            <p className="font-inter text-xs font-bold uppercase tracking-[0.24em] text-[#e4c16f]">
-              Freshly made, every day
-            </p>
-            <h1 className="mt-3 font-playfair text-5xl font-bold leading-none sm:text-6xl">
-              Our Menu
-            </h1>
-            <p className="mt-5 max-w-xl font-inter text-sm leading-6 text-[#edf4ef] sm:text-base">
-              Browse {productCount} dishes across {result.categories.length} categories. Prices shown
-              here come directly from our current cafe menu.
-            </p>
-          </div>
-        </div>
-      </header>
-
-      <nav
-        aria-label="QR menu categories"
-        className="sticky top-0 z-40 border-b border-[#cdbd99] bg-[#fffaf0]/95 shadow-[0_6px_18px_rgba(20,56,45,0.08)] backdrop-blur md:top-[73px]"
-      >
-        <div className="mx-auto max-w-4xl overflow-x-auto px-3 py-3 sm:px-5">
-          <div className="flex min-w-max gap-2">
-            {result.categories.map((category) => (
-              <a
-                key={category.id}
-                href={`#${category.slug}`}
-                className="rounded-full border border-[#cdbd99] bg-[#f6f0e2] px-4 py-2 font-inter text-xs font-bold text-[#173f32] no-underline transition-colors hover:border-[#b8872e] hover:bg-[#14382d] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b8872e] focus-visible:ring-offset-2"
-              >
-                {category.name}
-              </a>
-            ))}
-          </div>
-        </div>
-      </nav>
-
-      <main id="qr-menu-content" className="mx-auto max-w-4xl px-4 pb-16 pt-7 sm:px-6 sm:pt-10">
-        <aside className="rounded-2xl border border-[#d4b96e] bg-[#fff8df] px-4 py-4 sm:px-5">
-          <p className="font-inter text-sm leading-6 text-[#5c4b25]">
-            <strong className="text-[#173f32]">Allergies and dietary requirements:</strong>{" "}
-            please speak to a member of staff before ordering. Our kitchen handles common allergens.
-          </p>
-        </aside>
-
-        <div className="mt-4 divide-y divide-[#cdbd99]">
-          {result.categories.map((category) => (
-            <section
-              key={category.id}
-              id={category.slug}
-              data-qr-category={category.slug}
-              aria-labelledby={`${category.slug}-heading`}
-              className="scroll-mt-24 py-10 first:pt-7 md:scroll-mt-48"
-            >
-              <div className="flex items-end justify-between gap-4 border-b-2 border-[#173f32] pb-3">
-                <h2
-                  id={`${category.slug}-heading`}
-                  className="font-playfair text-3xl font-bold leading-tight text-[#173f32] sm:text-4xl"
-                >
-                  {category.name}
-                </h2>
-                <p className="shrink-0 pb-1 font-inter text-xs font-semibold text-[#6b786f]">
-                  {category.products.length} item{category.products.length === 1 ? "" : "s"}
-                </p>
-              </div>
-
-              {category.products.length > 0 ? (
-                <div className="mt-2 divide-y divide-[#ded3bd]">
-                  {category.products.map((product) => {
-                    const prices = getQrMenuPriceOptions(product);
-                    const hasVariants = prices.some((price) => price.label !== null);
-
-                    return (
-                      <article
-                        key={product.id}
-                        data-qr-product-id={product.id}
-                        className="py-5 sm:py-6"
-                      >
-                        <div className="flex items-start justify-between gap-5">
-                          <div className="min-w-0 flex-1">
-                            <h3 className="font-inter text-base font-bold leading-6 text-[#17352b] sm:text-[17px]">
-                              {product.name}
-                            </h3>
-                            {product.description ? (
-                              <p className="mt-1.5 max-w-2xl font-inter text-[13px] leading-5 text-[#5f6f66] sm:text-sm sm:leading-6">
-                                {product.description}
-                              </p>
-                            ) : null}
-                          </div>
-                          {!hasVariants ? <ProductPrices product={product} /> : null}
-                        </div>
-                        {hasVariants ? <ProductPrices product={product} /> : null}
-                      </article>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="py-6 font-inter text-sm text-[#5f6f66]">
-                  Please ask a member of staff about today&apos;s selection.
-                </p>
-              )}
-            </section>
+      <div id="categories" className="qr-home flex min-h-[100svh] flex-col">
+        <header className="bg-[#14382d] px-4 py-3 text-center">
+          <h1 className="font-playfair text-[26px] font-bold leading-tight text-white">
+            Halfway Cafe
+          </h1>
+          <p className="font-inter text-sm leading-5 text-[#e4c16f]">Tap a category to see the menu</p>
+        </header>
+        <ul className="mx-auto grid w-full max-w-2xl flex-1 auto-rows-fr grid-cols-3 gap-2 px-3 pt-3 sm:max-h-[860px] sm:gap-3">
+          {sections.map((section, index) => (
+            <CategoryTile key={section.id} section={section} wide={wideFirst && index === 0} />
           ))}
-        </div>
-
-        <div className="rounded-3xl bg-[#14382d] px-5 py-7 text-center text-white sm:px-8">
-          <p className="font-playfair text-2xl font-bold">Ready to order?</p>
-          <p className="mt-2 font-inter text-sm leading-6 text-[#edf4ef]">
-            Note your choices and order with a member of our team.
-          </p>
-          <a
-            href="#qr-menu-content"
-            className="mt-5 inline-flex rounded-full border border-[#e4c16f] px-5 py-2.5 font-inter text-xs font-bold uppercase tracking-[0.14em] text-[#e4c16f] no-underline hover:bg-[#e4c16f] hover:text-[#14382d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#14382d]"
-          >
-            Back to the top
-          </a>
-        </div>
-      </main>
+        </ul>
+        <AllergyNote className="mx-auto max-w-2xl px-4 py-3" />
+      </div>
     </div>
   );
 }

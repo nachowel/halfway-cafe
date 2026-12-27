@@ -32,7 +32,9 @@ export default function CookieBanner() {
     setVisible(false);
   }
 
-  if (!visible || pathname.startsWith("/tv/")) return null;
+  // Analytics stays denied until someone accepts, so the QR menu can skip the
+  // banner that would cover half of its categories.
+  if (!visible || pathname.startsWith("/tv/") || pathname === "/qr-menu") return null;
 
   return (
     <div
