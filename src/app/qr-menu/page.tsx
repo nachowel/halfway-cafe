@@ -97,12 +97,12 @@ function CategoryTile({ section, wide = false }: { section: QrMenuSection; wide?
     <li className={wide ? "col-span-2" : undefined}>
       <a
         href={`#${section.slug}`}
-        className={`flex h-full min-h-[96px] items-center rounded-2xl border border-[#dccfae] bg-[#fffaf0] px-1.5 py-2 text-center no-underline active:bg-[#f3e6c4] ${
+        className={`flex h-full min-h-[92px] items-center rounded-2xl border border-[#dccfae] bg-[#fffaf0] px-1.5 py-2 text-center no-underline active:bg-[#f3e6c4] ${
           wide ? "gap-2" : "flex-col"
         } ${FOCUS_RING}`}
       >
         {photo ? (
-          <span className={`relative block flex-1 ${wide ? "h-full" : "min-h-[48px] w-full"}`}>
+          <span className={`relative block flex-1 ${wide ? "h-full" : "min-h-[42px] w-full"}`}>
             <Image
               src={photo}
               alt=""
@@ -279,6 +279,45 @@ function CategorySection({
   );
 }
 
+function MenuHeader() {
+  return (
+    <header className="relative overflow-hidden border-b-[3px] border-[#f95516] bg-[#14382d]">
+      <div className="absolute inset-y-0 right-0 w-[62%] sm:w-1/2">
+        <Image
+          src="/og-image.jpg"
+          alt=""
+          fill
+          priority
+          sizes="(min-width: 640px) 50vw, 62vw"
+          className="object-cover object-[50%_88%]"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#14382d] via-[#14382d]/45 to-transparent" />
+      </div>
+      <div className="relative mx-auto flex h-[90px] max-w-2xl items-center gap-3.5 px-4">
+        <span className="relative block h-16 w-16 shrink-0 overflow-hidden rounded-full border-2 border-white bg-[#f95516]">
+          {/* The logo file has a wide orange margin, so it is enlarged inside the circle. */}
+          <Image
+            src="/icon-512.png"
+            alt=""
+            fill
+            priority
+            sizes="112px"
+            className="origin-[53%_50%] scale-[1.55] object-cover"
+          />
+        </span>
+        <div>
+          <h1 className="whitespace-nowrap font-playfair text-[28px] font-bold leading-8 text-white">
+            Halfway Cafe
+          </h1>
+          <p className="mt-0.5 font-inter text-[13px] font-medium leading-5 text-[#f0d28c]">
+            Sidcup · Since 2003
+          </p>
+        </div>
+      </div>
+    </header>
+  );
+}
+
 function AllergyNote({ className = "" }: { className?: string }) {
   return (
     <p className={`text-center font-inter text-[13px] leading-[18px] text-[#50645b] ${className}`}>
@@ -323,13 +362,12 @@ export default async function QrMenuPage() {
       ))}
 
       <div id="categories" className="qr-home flex min-h-[100svh] flex-col">
-        <header className="bg-[#14382d] px-4 py-3 text-center">
-          <h1 className="font-playfair text-[26px] font-bold leading-tight text-white">
-            Halfway Cafe
-          </h1>
-          <p className="font-inter text-sm leading-5 text-[#e4c16f]">Tap a category to see the menu</p>
-        </header>
-        <ul className="mx-auto grid w-full max-w-2xl flex-1 auto-rows-fr grid-cols-3 gap-2 px-3 pt-3 sm:max-h-[860px] sm:gap-3">
+        <MenuHeader />
+        <div className="mx-auto flex w-full max-w-2xl items-baseline justify-between px-4 pt-2">
+          <h2 className="font-playfair text-xl font-bold leading-6">Our Menu</h2>
+          <p className="font-inter text-[13px] leading-5 text-[#50645b]">Tap a category</p>
+        </div>
+        <ul className="mx-auto grid w-full max-w-2xl flex-1 auto-rows-fr grid-cols-3 gap-2 px-3 pt-2 sm:max-h-[860px] sm:gap-3">
           {sections.map((section, index) => (
             <CategoryTile key={section.id} section={section} wide={wideFirst && index === 0} />
           ))}
