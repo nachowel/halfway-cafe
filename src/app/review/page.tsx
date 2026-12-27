@@ -1,11 +1,15 @@
 "use client";
 
-const GOOGLE_REVIEW_URL = "https://g.page/r/CYyuBTDQ9qyAEAE/review";
-const TRIPADVISOR_REVIEW_URL = "https://www.tripadvisor.co.uk/UserReviewEdit-g1639613-d18854100-Half_Way_Cafe-Sidcup_Greater_London_England.html";
-
 import { useState } from "react";
+import {
+  PRIVATE_FEEDBACK_MAX_RATING,
+  REVIEW_CONTACT_MAX,
+  REVIEW_MESSAGE_MAX,
+} from "@/lib/review-feedback";
 
-type Stage = "rating" | "options" | "feedback" | "submitted";
+const GOOGLE_REVIEW_URL = "https://g.page/r/CYyuBTDQ9qyAEAE/review";
+
+type Stage = "rating" | "google" | "feedback" | "submitted";
 
 const STARS = [1, 2, 3, 4, 5];
 
@@ -15,14 +19,50 @@ export default function ReviewPage() {
   const [stage, setStage] = useState<Stage>("rating");
   const [feedback, setFeedback] = useState("");
 
+  const [contact, setContact] = useState("");
+  const [company, setCompany] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+
   const handleStarClick = (rating: number) => {
     setSelected(rating);
-    setStage("options");
+    if (rating > PRIVATE_FEEDBACK_MAX_RATING) {
+      setStage("google");
+      window.location.assign(GOOGLE_REVIEW_URL);
+      return;
+    }
+    setStage("feedback");
   };
 
-  const handleFeedbackSubmit = (e: React.FormEvent) => {
+  const goBack = () => {
+    setStage("rating");
+    setSelected(0);
+    setHovered(0);
+    setError("");
+  };
+
+  const handleFeedbackSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setStage("submitted");
+    if (sending) return;
+    setSending(true);
+    setError("");
+    try {
+      const res = await fetch("/api/review-feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rating: selected, message: feedback, contact, company }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success) {
+        setStage("submitted");
+      } else {
+        setError(data?.message ?? "Sorry, your message could not be sent. Please try again.");
+      }
+    } catch {
+      setError("Sorry, your message could not be sent. Please check your connection and try again.");
+    } finally {
+      setSending(false);
+    }
   };
 
   const activeRating = hovered || selected;
@@ -87,100 +127,101 @@ export default function ReviewPage() {
           </>
         )}
 
-        {/* Every rating receives the same public-review and private-feedback options. */}
-        {stage === "options" && (
+        {/* 4 and 5 stars go straight to Google; the button covers a slow redirect. */}
+        {stage === "google" && (
           <div className="text-center">
-            <p className="font-playfair text-2xl font-bold text-ink">
-              Thank you for your feedback
-            </p>
-            <p className="mt-3 font-inter text-base text-text-mid">
-              Choose how you&apos;d like to share your experience.
-            </p>
-            <p className="mt-2 font-inter text-xs text-text-mid">
-              Public reviews and private feedback are available to every customer.
-            </p>
-
-            <div className="mt-8 flex flex-col gap-3">
-              {/* Primary — Google */}
-              <a
-                href={GOOGLE_REVIEW_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-center gap-2 rounded-full bg-accent px-6 py-3.5 font-inter text-sm font-bold uppercase tracking-[0.1em] text-white no-underline transition-colors duration-200 hover:bg-accent-dark hover:!text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
-              >
-                <GoogleIcon />
-                Leave a Google Review
-              </a>
-
-              {/* Secondary — TripAdvisor */}
-              <a
-                href={TRIPADVISOR_REVIEW_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-center gap-2 rounded-full border border-accent px-6 py-3.5 font-inter text-sm font-bold uppercase tracking-[0.1em] text-accent no-underline transition-colors duration-200 hover:bg-accent hover:!text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
-              >
-                <TripAdvisorIcon />
-                Leave a TripAdvisor Review
-              </a>
-
-              <button
-                type="button"
-                onClick={() => setStage("feedback")}
-                className="flex items-center justify-center rounded-full border border-[#8A7C6D] px-6 py-3.5 font-inter text-sm font-bold uppercase tracking-[0.1em] text-[#6B6258] transition-colors duration-200 hover:bg-[#FAF8F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
-              >
-                Share Private Feedback
-              </button>
-            </div>
-
+            <p className="font-playfair text-2xl font-bold text-ink">Thank you!</p>
+            <p className="mt-3 font-inter text-base text-text-mid">Taking you to Google…</p>
+            <a
+              href={GOOGLE_REVIEW_URL}
+              className="mt-8 flex items-center justify-center gap-2 rounded-full bg-accent px-6 py-3.5 font-inter text-sm font-bold uppercase tracking-[0.1em] text-white no-underline transition-colors duration-200 hover:bg-accent-dark hover:!text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+            >
+              <GoogleIcon />
+              Leave a Google Review
+            </a>
             <button
               type="button"
-              onClick={() => { setStage("rating"); setSelected(0); setHovered(0); }}
-              className="mt-6 font-inter text-xs text-text-mid underline hover:text-ink"
+              onClick={goBack}
+              className="mt-6 min-h-11 font-inter text-sm text-text-mid underline hover:text-ink"
             >
               Go back
             </button>
           </div>
         )}
 
-        {/* Private feedback is available regardless of the selected rating. */}
+        {/* 1 to 3 stars: a private message to the cafe. The Google link stays:
+            hiding it from unhappy customers breaks Google's review policy. */}
         {stage === "feedback" && (
           <div>
-            <p className="font-playfair text-2xl font-bold text-ink">
-              Share private feedback
-            </p>
+            <h1 className="font-playfair text-2xl font-bold text-ink">
+              We&apos;re sorry. What went wrong?
+            </h1>
             <p className="mt-2 font-inter text-sm text-text-mid">
-              Your feedback helps us improve.
+              Your message goes straight to us, so we can put it right.
             </p>
 
             <form onSubmit={handleFeedbackSubmit} className="mt-6 flex flex-col gap-4">
-              <label htmlFor="feedback" className="sr-only">
-                Tell us about your experience
-              </label>
-              <textarea
-                id="feedback"
-                name="feedback"
-                rows={5}
-                required
-                value={feedback}
-                onChange={(e) => setFeedback(e.target.value)}
-                placeholder="Tell us about your experience"
-                className="w-full resize-none rounded-xl border border-border bg-[#FAF8F5] px-4 py-3 font-inter text-sm text-ink outline-none transition-[border-color,box-shadow] duration-200 focus:border-accent focus:ring-2 focus:ring-accent/20"
-              />
+              <div>
+                <label htmlFor="feedback" className="mb-1.5 block font-inter text-sm font-semibold text-ink">
+                  Your message
+                </label>
+                <textarea
+                  id="feedback"
+                  name="feedback"
+                  rows={5}
+                  required
+                  maxLength={REVIEW_MESSAGE_MAX}
+                  value={feedback}
+                  onChange={(e) => setFeedback(e.target.value)}
+                  className="resize-none w-full rounded-xl border border-border bg-[#FAF8F5] px-4 py-3 font-inter text-base text-ink outline-none transition-[border-color,box-shadow] duration-200 focus:border-accent focus:ring-2 focus:ring-accent/20"
+                />
+              </div>
+              <div>
+                <label htmlFor="contact" className="mb-1.5 block font-inter text-sm font-semibold text-ink">
+                  Phone or email <span className="font-normal text-text-mid">(optional, if you&apos;d like a reply)</span>
+                </label>
+                <input
+                  id="contact"
+                  name="contact"
+                  type="text"
+                  maxLength={REVIEW_CONTACT_MAX}
+                  value={contact}
+                  onChange={(e) => setContact(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-[#FAF8F5] px-4 py-3 font-inter text-base text-ink outline-none transition-[border-color,box-shadow] duration-200 focus:border-accent focus:ring-2 focus:ring-accent/20"
+                />
+              </div>
+              <div className="hidden" aria-hidden="true">
+                <label htmlFor="company">Company</label>
+                <input
+                  id="company"
+                  name="company"
+                  type="text"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={company}
+                  onChange={(e) => setCompany(e.target.value)}
+                />
+              </div>
+              {error && (
+                <p role="alert" className="font-inter text-sm text-red-700">{error}</p>
+              )}
               <button
                 type="submit"
-                className="rounded-full bg-accent px-6 py-3.5 font-inter text-sm font-bold uppercase tracking-[0.1em] text-white transition-colors duration-200 hover:bg-accent-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+                disabled={sending}
+                className="rounded-full bg-accent px-6 py-3.5 font-inter text-sm font-bold uppercase tracking-[0.1em] text-white transition-colors duration-200 hover:bg-accent-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60"
               >
-                Send Feedback
+                {sending ? "Sending…" : "Send to Halfway Cafe"}
               </button>
             </form>
 
-            <button
-              type="button"
-              onClick={() => setStage("options")}
-              className="mt-4 font-inter text-xs text-text-mid underline hover:text-ink"
-            >
-              Back to feedback options
-            </button>
+            <div className="mt-4 flex items-center justify-between font-inter text-sm text-text-mid">
+              <button type="button" onClick={goBack} className="min-h-11 underline hover:text-ink">
+                Go back
+              </button>
+              <a href={GOOGLE_REVIEW_URL} className="flex min-h-11 items-center text-text-mid underline hover:text-ink">
+                Review us on Google
+              </a>
+            </div>
           </div>
         )}
 
@@ -192,7 +233,7 @@ export default function ReviewPage() {
               Thank you
             </p>
             <p className="mt-2 font-inter text-sm text-text-mid">
-              Thanks for your feedback. We&apos;ll use it to improve.
+              Your message has been sent to the cafe. If you&apos;re still here, please tell our staff too so we can help straight away.
             </p>
           </div>
         )}
@@ -209,14 +250,6 @@ function GoogleIcon() {
       <path fill="#fff" d="M12 22c2.7 0 5-.9 6.7-2.4l-3.3-2.6c-.9.6-2.1 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3v2.6A10 10 0 0 0 12 22z"/>
       <path fill="#fff" d="M6.4 13.9A6 6 0 0 1 6.1 12c0-.7.1-1.3.3-1.9V7.5H3A10 10 0 0 0 2 12c0 1.6.4 3.1 1 4.5l3.4-2.6z"/>
       <path fill="#fff" d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3 7.5l3.4 2.6C7.2 7.7 9.4 5.9 12 5.9z"/>
-    </svg>
-  );
-}
-
-function TripAdvisorIcon() {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true" fill="currentColor">
-      <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-3.5 13a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zm7 0a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zM7 10.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm10 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/>
     </svg>
   );
 }
