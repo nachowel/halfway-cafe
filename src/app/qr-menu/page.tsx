@@ -1,6 +1,7 @@
-import { ChevronRight, LayoutGrid } from "lucide-react";
+import { ChevronLeft, ChevronRight, LayoutGrid } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
+import { Fragment } from "react";
 
 import { SET_BREAKFAST_NOTE } from "@/lib/menu-notes";
 import { formatQrMenuPrice, getQrMenuPriceOptions } from "@/lib/qr-menu-data";
@@ -8,6 +9,7 @@ import { getQrMenuData } from "@/lib/qr-menu.server";
 import {
   buildQrMenuSection,
   orderQrCategories,
+  splitDrinks,
   type QrMenuRow,
   type QrMenuSection,
 } from "@/lib/qr-menu-view";
@@ -43,7 +45,11 @@ const CATEGORY_PHOTOS: Record<string, string> = {
   lunch: "/tv/own/lasagne.webp",
   panini: "/tv/cutouts/paninis-hampanini.webp",
   "sides-extras": "/tv/cutouts/extras-chips.webp",
-  drinks: "/tv/cutouts/drinks-cappucino.webp",
+  drinks: "/images/qr/drinks-hot-cold.webp",
+  "drinks-hot": "/tv/cutouts/drinks-cappucino.webp",
+  "drinks-cold": "/tv/cutouts/drinks-cansdrink.webp",
+  "drinks-milkshakes": "/images/qr/milkshake.webp",
+  "drinks-smoothies": "/images/qr/smoothie.webp",
   "kids-menu": "/tv/cutouts/kids-burger.webp",
   salads: "/images/qr/salad.webp",
 };
@@ -84,7 +90,7 @@ function MenuUnavailable() {
   );
 }
 
-function CategoryTile({ section, wide }: { section: QrMenuSection; wide: boolean }) {
+function CategoryTile({ section, wide = false }: { section: QrMenuSection; wide?: boolean }) {
   const photo = CATEGORY_PHOTOS[section.slug];
 
   return (
@@ -159,7 +165,18 @@ function MenuRow({ row, section }: { row: QrMenuRow; section: QrMenuSection }) {
   );
 }
 
-function CategorySection({ section, next }: { section: QrMenuSection; next?: QrMenuSection }) {
+function CategorySection({
+  section,
+  groups = [],
+  next,
+  parent,
+}: {
+  section: QrMenuSection;
+  /** Smaller categories to choose from, shown in place of the products. */
+  groups?: QrMenuSection[];
+  next?: QrMenuSection;
+  parent?: QrMenuSection;
+}) {
   const photo = CATEGORY_PHOTOS[section.slug];
   const note = section.slug === "breakfast" ? SET_BREAKFAST_NOTE : section.note;
 
@@ -192,7 +209,7 @@ function CategorySection({ section, next }: { section: QrMenuSection; next?: QrM
       </div>
 
       <div className="mx-auto max-w-2xl px-4 pt-1">
-        {section.priceLabels.length > 0 ? (
+        {groups.length === 0 && section.priceLabels.length > 0 ? (
           <div aria-hidden="true" className="flex items-end justify-end pt-3">
             {section.priceLabels.map((label) => (
               <span
@@ -205,7 +222,13 @@ function CategorySection({ section, next }: { section: QrMenuSection; next?: QrM
           </div>
         ) : null}
 
-        {section.rows.length > 0 ? (
+        {groups.length > 0 ? (
+          <ul className="grid auto-rows-[176px] grid-cols-2 gap-3 pt-3">
+            {groups.map((group) => (
+              <CategoryTile key={group.id} section={group} />
+            ))}
+          </ul>
+        ) : section.rows.length > 0 ? (
           <ul>
             {section.rows.map((row) => (
               <MenuRow key={row.product.id} row={row} section={section} />
@@ -231,6 +254,15 @@ function CategorySection({ section, next }: { section: QrMenuSection; next?: QrM
             <LayoutGrid aria-hidden="true" className="h-[18px] w-[18px]" />
             All categories
           </a>
+          {parent ? (
+            <a
+              href={`#${parent.slug}`}
+              className={`flex h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-full border border-[#14382d] px-3 text-center font-inter text-sm font-bold leading-4 text-[#14382d] no-underline hover:text-[#14382d] ${FOCUS_RING}`}
+            >
+              <ChevronLeft aria-hidden="true" className="h-[18px] w-[18px] shrink-0" />
+              All {parent.name.toLowerCase()}
+            </a>
+          ) : null}
           {next ? (
             <a
               href={`#${next.slug}`}
@@ -263,7 +295,10 @@ export default async function QrMenuPage() {
     return <MenuUnavailable />;
   }
 
-  const sections = orderQrCategories(result.categories).map(buildQrMenuSection);
+  const categories = orderQrCategories(result.categories);
+  const sections = categories.map(buildQrMenuSection);
+  const drinks = categories.find((category) => category.slug === "drinks");
+  const drinkGroups = drinks ? splitDrinks(drinks).map(buildQrMenuSection) : [];
   // A wide first tile fills the gap that an even three-column grid would leave.
   const wideFirst = sections.length % 3 === 2;
 
@@ -273,7 +308,18 @@ export default async function QrMenuPage() {
 
       {/* Sections come first so that an open one can hide the categories after it. */}
       {sections.map((section, index) => (
-        <CategorySection key={section.id} section={section} next={sections[index + 1]} />
+        <Fragment key={section.id}>
+          <CategorySection
+            section={section}
+            groups={section.slug === "drinks" ? drinkGroups : undefined}
+            next={sections[index + 1]}
+          />
+          {section.slug === "drinks"
+            ? drinkGroups.map((group) => (
+                <CategorySection key={group.id} section={group} parent={section} />
+              ))
+            : null}
+        </Fragment>
       ))}
 
       <div id="categories" className="qr-home flex min-h-[100svh] flex-col">

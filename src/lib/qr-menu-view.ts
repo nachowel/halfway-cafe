@@ -104,3 +104,31 @@ export function buildQrMenuSection(category: QrMenuCategory): QrMenuSection {
     })),
   };
 }
+
+const DRINK_GROUPS = [
+  { slug: "drinks-hot", name: "Hot Drinks" },
+  { slug: "drinks-cold", name: "Cold Drinks" },
+  { slug: "drinks-milkshakes", name: "Milkshakes" },
+  { slug: "drinks-smoothies", name: "Smoothies" },
+] as const;
+
+const HOT_DRINK =
+  /\b(tea|coffee|cappuccino|latte|mocha|espresso|americano|macchiato|cortado|flat white|hot|syrup|plant milk)\b/i;
+
+/** The admin panel has one Drinks category, so the group comes from the drink's name. */
+export function drinkGroupSlug(name: string): (typeof DRINK_GROUPS)[number]["slug"] {
+  if (/milk\s?shake/i.test(name)) return "drinks-milkshakes";
+  if (/smoothie/i.test(name)) return "drinks-smoothies";
+  if (/\b(iced|cold)\b/i.test(name)) return "drinks-cold";
+  return HOT_DRINK.test(name) ? "drinks-hot" : "drinks-cold";
+}
+
+/** Splits Drinks into its groups, leaving out any that are empty. */
+export function splitDrinks(category: QrMenuCategory): QrMenuCategory[] {
+  return DRINK_GROUPS.map((group) => ({
+    ...category,
+    ...group,
+    id: group.slug,
+    products: category.products.filter(({ name }) => drinkGroupSlug(name) === group.slug),
+  })).filter((group) => group.products.length > 0);
+}

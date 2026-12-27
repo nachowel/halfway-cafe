@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import type { QrMenuCategory, QrMenuProduct } from "./qr-menu-data.ts";
-import { buildQrMenuSection, orderQrCategories, repeatsName } from "./qr-menu-view.ts";
+import { buildQrMenuSection, orderQrCategories, repeatsName, splitDrinks } from "./qr-menu-view.ts";
 
 function product(name: string, description: string, variants?: [number, number, number]): QrMenuProduct {
   return {
@@ -78,4 +78,27 @@ test("keeps breakfast categories together and loses none", () => {
     "drinks",
     "salads",
   ]);
+});
+
+test("puts every drink in exactly one group", () => {
+  const groups = splitDrinks(
+    category(
+      "drinks",
+      ["Tea", "Latte", "Cans", "Orange / Apple Juice", "Milkshake", "Herbal Tea", "Iced Latte",
+        "Very Berry Smoothie", "Add Syrup or Plant Milk", "Something New"].map((name) => product(name, "")),
+    ),
+  );
+  assert.deepEqual(groups.map((group) => [group.name, group.products.map(({ name }) => name)]), [
+    ["Hot Drinks", ["Tea", "Latte", "Herbal Tea", "Add Syrup or Plant Milk"]],
+    ["Cold Drinks", ["Cans", "Orange / Apple Juice", "Iced Latte", "Something New"]],
+    ["Milkshakes", ["Milkshake"]],
+    ["Smoothies", ["Very Berry Smoothie"]],
+  ]);
+});
+
+test("leaves out empty drink groups", () => {
+  assert.deepEqual(
+    splitDrinks(category("drinks", [product("Tea", "")])).map((group) => group.slug),
+    ["drinks-hot"],
+  );
 });
