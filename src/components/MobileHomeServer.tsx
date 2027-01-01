@@ -8,12 +8,13 @@ import MobileHome, {
 } from "./MobileHome";
 import {
   getCategories,
+  getHolidayHours,
   getMenuItems,
   getOpeningHours,
   getSiteSettingsByKeys,
 } from "@/lib/queries";
 import { getMobileHeroImage } from "@/lib/site-settings";
-import { getLondonWeekdayIndex } from "@/lib/london-time";
+import { getLondonDate } from "@/lib/london-time";
 import { resolvePublicImage, resolveRequiredPublicImage } from "@/lib/public-images.server";
 import { resolveMenuItemForDisplay } from "@/lib/public-menu-images.server";
 import { withoutImageSource } from "@/lib/public-image-data";
@@ -42,8 +43,9 @@ function popularDishes(items: MenuItemRow[]) {
 }
 
 export default async function MobileHomeServer() {
-  const [hours, categories, menuItems, settings] = await Promise.all([
+  const [hours, categories, menuItems, settings, holidays] = await Promise.all([
     getOpeningHours(), getCategories(), getMenuItems(), getSiteSettingsByKeys(settingKeys),
+    getHolidayHours(),
   ]);
   const dishes = await Promise.all(
     popularDishes(menuItems as MenuItemRow[]).map(async (item) => {
@@ -70,6 +72,7 @@ export default async function MobileHomeServer() {
   const data: HomeData = {
     heroImage: resolvePublicImage(getMobileHeroImage(settings), "hero"),
     openingHours: hours as OpeningHoursRow[],
+    holidays,
     dishes,
     categories: resolvedCategories,
   };
@@ -97,7 +100,7 @@ export default async function MobileHomeServer() {
       deliveryPlatforms={platforms}
       socialLinks={socialLinks}
       logoImage={resolveRequiredPublicImage("Hero/icon-logo.png", "logo")}
-      initialWeekdayIndex={getLondonWeekdayIndex()}
+      initialDate={getLondonDate()}
     />
   );
 }

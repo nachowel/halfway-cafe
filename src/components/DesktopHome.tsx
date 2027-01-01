@@ -8,13 +8,14 @@ import GallerySection from "@/components/sections/GallerySection";
 import GoogleReviewsSection from "@/components/sections/GoogleReviewsSection";
 import LocationSection from "@/components/sections/LocationSection";
 import {
+  getHolidayHours,
   getOpeningHours,
   getGalleryImages,
   getCategories,
   getSiteSettingsByKeys,
 } from "@/lib/queries";
 import { openingHours as fallbackHours } from "@/data/opening-hours";
-import { getLondonWeekdayIndex } from "@/lib/london-time";
+import { getLondonDate } from "@/lib/london-time";
 import { getDesktopHeroImage } from "@/lib/site-settings";
 import { BUILDERS_BREAKFAST_IMAGE_URL } from "@/lib/storage";
 import { resolvePublicImage } from "@/lib/public-images.server";
@@ -40,11 +41,12 @@ function SectionLoader() {
 }
 
 export default async function DesktopHome() {
-  const [dbHours, dbGallery, dbCategories, siteSettings] = await Promise.all([
+  const [dbHours, dbGallery, dbCategories, siteSettings, holidays] = await Promise.all([
     getOpeningHours(),
     getGalleryImages(),
     getCategories(),
     getSiteSettingsByKeys(["hero_image_web"]),
+    getHolidayHours(),
   ]);
 
   const hours: OpeningHours[] =
@@ -82,7 +84,8 @@ export default async function DesktopHome() {
         <HeroSection
           openingHours={hours}
           heroImage={heroImage}
-          initialWeekdayIndex={getLondonWeekdayIndex()}
+          holidays={holidays}
+          initialDate={getLondonDate()}
         />
       </Suspense>
 

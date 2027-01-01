@@ -2,12 +2,15 @@
 
 import "server-only";
 
-import { createPublicServerClient } from "./supabase-public";
+import { SELECTED_REVIEWS_KEY, parseSelectedReviews } from "./google-reviews";
+import { HOLIDAY_HOURS_KEY, parseHolidayHours, type HolidayHours } from "./holiday-hours";
+import { createPublicServerClient, createTaggedPublicServerClient } from "./supabase-public";
 import {
   getPublicCategoriesForRequest,
   getPublicMenuItemsByCategoryForRequest,
 } from "./public-menu-data.server";
 import { markPublicDataUncacheable } from "./public-cache";
+import { buildQrMenuData, type QrMenuCategory } from "./qr-menu-data";
 import { toSiteSettingsMap } from "./site-settings";
 
 // ─── Categories ───
@@ -106,6 +109,20 @@ export async function getFeaturedItems() {
   }
 }
 
+/** Every category with its dishes and prices, in menu order. */
+export async function getMenuWithPrices(): Promise<QrMenuCategory[]> {
+  try {
+    const [categories, items] = await Promise.all([getCategories(), getMenuItems()]);
+    return buildQrMenuData(
+      categories.map((category, index) => ({ ...category, sort_order: index, active: true })),
+      items,
+    ).filter(({ products }) => products.length > 0);
+  } catch (e) {
+    markPublicDataUncacheable("getMenuWithPrices", e);
+    return [];
+  }
+}
+
 // ─── Opening Hours ───
 
 export async function getOpeningHours() {
@@ -143,6 +160,34 @@ export async function getGalleryImages() {
     markPublicDataUncacheable("getGalleryImages", e);
     return [];
   }
+}
+
+// ─── Settings with their own admin screen ───
+
+/** Cleared when an admin saves one of these, so the change shows at once. */
+export const ADMIN_SETTINGS_TAG = "admin-settings";
+
+async function getAdminSetting(key: string): Promise<string | null> {
+  try {
+    const supabase = createTaggedPublicServerClient(ADMIN_SETTINGS_TAG);
+    if (!supabase) throw new Error("Supabase public environment is not configured.");
+    const { data, error } = await supabase.from("site_settings").select("value").eq("key", key);
+
+    if (error) throw error;
+    return data?.[0]?.value ?? null;
+  } catch (e) {
+    markPublicDataUncacheable(`getAdminSetting ${key}`, e);
+    return null;
+  }
+}
+
+export async function getHolidayHours(): Promise<HolidayHours[]> {
+  return parseHolidayHours(await getAdminSetting(HOLIDAY_HOURS_KEY));
+}
+
+/** IDs of the chosen Google reviews, or null before the first choice. */
+export async function getSelectedReviews(): Promise<string[] | null> {
+  return parseSelectedReviews(await getAdminSetting(SELECTED_REVIEWS_KEY));
 }
 
 // ─── Site Settings ───

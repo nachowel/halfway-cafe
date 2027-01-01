@@ -8,10 +8,13 @@ import type { ResolvedPublicImage } from "@/types/public-image";
 export default function AppChrome({
   children,
   desktopFooter,
+  mobileHolidayNote,
   logoImage,
 }: {
   children: React.ReactNode;
   desktopFooter: React.ReactNode;
+  /** For the pages that print the weekly hours and have no footer on phones. */
+  mobileHolidayNote: React.ReactNode;
   logoImage: ResolvedPublicImage;
 }) {
   const pathname = usePathname();
@@ -46,7 +49,12 @@ export default function AppChrome({
       </div>
       <main className="overflow-x-hidden">{children}</main>
       <div className="hidden md:block">{desktopFooter}</div>
-      {showStickyContactBar ? <StickyContactBar /> : null}
+      {showStickyContactBar ? (
+        <>
+          <div className="md:hidden">{mobileHolidayNote}</div>
+          <StickyContactBar />
+        </>
+      ) : null}
     </>
   );
 }

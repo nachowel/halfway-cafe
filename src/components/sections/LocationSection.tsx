@@ -5,7 +5,10 @@ import {
   HALFWAY_CAFE_PHONE_DISPLAY,
   HALFWAY_CAFE_PHONE_TEL,
 } from "@/lib/contact";
+import { getLondonDate } from "@/lib/london-time";
 import { HALFWAY_CAFE_PLACE_URL } from "@/lib/maps";
+import { getHolidayHours } from "@/lib/queries";
+import HolidayHoursNote from "@/components/ui/HolidayHoursNote";
 import SectionHeader from "@/components/ui/SectionHeader";
 import ScrollReveal from "@/components/ui/ScrollReveal";
 
@@ -23,7 +26,9 @@ const goodToKnowItems = [
   "🥡 Takeaway available",
 ];
 
-export default function LocationSection() {
+export default async function LocationSection() {
+  const holidays = await getHolidayHours();
+
   return (
     <section className="bg-parchment-dark pb-10 pt-5 md:py-24">
       <div className="mx-auto max-w-7xl px-4 md:px-8">
@@ -103,6 +108,11 @@ export default function LocationSection() {
                     </div>
                   ))}
                 </div>
+                <HolidayHoursNote
+                  holidays={holidays}
+                  today={getLondonDate()}
+                  className="mt-3 border-t border-border pt-3 text-ink"
+                />
                 <p className="mt-3 font-lora text-sm italic text-ink-light">
                   We serve breakfast in Sidcup Monday to Sunday with no booking needed.
                 </p>

@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import ServerPublicImage from "@/components/ui/ServerPublicImage";
 import Link from "next/link";
 import { HALFWAY_CAFE_DIRECTIONS_URL } from "@/lib/maps";
+import { SET_BREAKFAST_NOTE } from "@/lib/menu-notes";
+import { formatQrMenuPrice } from "@/lib/qr-menu-data";
+import { getMenuWithPrices } from "@/lib/queries";
 
 const BUILDERS_BREAKFAST_IMAGE_URL =
   "set breakfast/Buildersbreakfast.png";
@@ -92,7 +95,10 @@ const jsonLd = {
   ],
 };
 
-export default function FullEnglishBreakfastSidcupPage() {
+export default async function FullEnglishBreakfastSidcupPage() {
+  const categories = await getMenuWithPrices();
+  const setBreakfasts = categories.find(({ slug }) => slug === "breakfast")?.products ?? [];
+
   return (
     <main className="bg-[#FAF8F5] pb-20 pt-10 md:pb-28 md:pt-14">
       <script
@@ -175,6 +181,35 @@ export default function FullEnglishBreakfastSidcupPage() {
           </div>
         </div>
       </section>
+
+      {setBreakfasts.length > 0 ? (
+        <section className="mx-auto mt-14 max-w-[84rem] px-4 md:mt-20 md:px-8">
+          <div className="rounded-xl border border-border bg-white p-7 shadow-[0_12px_30px_rgba(26,26,26,0.08)] md:p-8">
+            <h2 className="font-playfair text-3xl font-bold text-ink md:text-4xl">
+              Set Breakfasts and Prices
+            </h2>
+            <p className="mt-3 font-inter text-base font-semibold leading-7 text-ink">
+              {SET_BREAKFAST_NOTE}
+            </p>
+            <ul className="mt-4 grid gap-x-10 md:grid-cols-2">
+              {setBreakfasts.map((breakfast) => (
+                <li
+                  key={breakfast.id}
+                  className="flex justify-between gap-5 border-b border-border py-4 font-inter"
+                >
+                  <div>
+                    <h3 className="text-base font-semibold text-ink">{breakfast.name}</h3>
+                    <p className="mt-1 text-sm leading-6 text-text-mid">{breakfast.description}</p>
+                  </div>
+                  <p className="shrink-0 text-base font-bold text-accent-dark">
+                    {formatQrMenuPrice(breakfast.basePrice)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      ) : null}
 
       <section className="mx-auto mt-14 max-w-[84rem] px-4 md:mt-20 md:px-8">
         <h2 className="font-playfair text-3xl font-bold text-ink md:text-4xl">

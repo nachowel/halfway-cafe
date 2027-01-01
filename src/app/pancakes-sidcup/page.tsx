@@ -48,7 +48,7 @@ const pancakesAndEggsItems = [
     emoji: "🍳",
     title: "Eggs Royale",
     description:
-      "Two poached eggs on a muffin with hollandaise sauce and salad. Light, fresh and satisfying.",
+      "Two poached eggs and salmon on a muffin with hollandaise sauce and salad. Light, fresh and satisfying.",
   },
   {
     emoji: "🌿",
@@ -72,7 +72,7 @@ const faqs = [
   {
     question: "What egg dishes does Halfway Cafe serve?",
     answer:
-      "We serve eggs benedict, eggs royale and eggs florentine — all made with freshly poached eggs on a toasted muffin with hollandaise sauce.",
+      "We serve eggs benedict, eggs royale with salmon and eggs florentine — all made with freshly poached eggs on a toasted muffin with hollandaise sauce.",
   },
   {
     question: "Can I get pancakes as takeaway in Sidcup?",

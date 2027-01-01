@@ -30,7 +30,7 @@ const eggDishes = [
     emoji: "🍳",
     title: "Eggs Royale",
     description:
-      "Two poached eggs on a toasted muffin with hollandaise sauce and salad. Light and fresh — a popular choice.",
+      "Two poached eggs and salmon on a toasted muffin with hollandaise sauce and salad. Light and fresh — a popular choice.",
   },
   {
     emoji: "🌿",
@@ -44,7 +44,7 @@ const faqs = [
   {
     question: "Does Halfway Cafe serve eggs benedict?",
     answer:
-      "Yes. We serve eggs benedict, eggs royale and eggs florentine — all made with freshly poached eggs on a toasted muffin with hollandaise sauce, cooked to order.",
+      "Yes. We serve eggs benedict, eggs royale with salmon and eggs florentine — all made with freshly poached eggs on a toasted muffin with hollandaise sauce, cooked to order.",
   },
   {
     question: "Where can I get eggs benedict in Sidcup?",
@@ -54,7 +54,7 @@ const faqs = [
   {
     question: "What is the difference between eggs benedict, royale and florentine?",
     answer:
-      "Eggs benedict comes with ham or bacon, eggs royale comes with hollandaise sauce and salad, and eggs florentine comes with spinach — making it a great vegetarian option. All are served on a toasted muffin with freshly poached eggs.",
+      "Eggs benedict comes with ham or bacon, eggs royale comes with salmon, and eggs florentine comes with spinach — making it a great vegetarian option. All are served on a toasted muffin with freshly poached eggs.",
   },
   {
     question: "Can I get eggs benedict as takeaway in Sidcup?",

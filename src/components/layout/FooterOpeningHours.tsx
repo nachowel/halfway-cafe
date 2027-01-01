@@ -1,37 +1,41 @@
 "use client";
 
-import { useLondonWeekdayIndex } from "@/lib/use-london-today";
+import HolidayHoursNote from "@/components/ui/HolidayHoursNote";
+import { findHoliday, getWeekdayIndex, type HolidayHours } from "@/lib/holiday-hours";
+import { useLondonDate } from "@/lib/use-london-today";
 
 export interface FooterHoursEntry {
   label: string;
   value: string;
   /** Europe/London weekday indexes represented by this row (0 = Sunday). */
   dayIndexes: number[];
-  /** Server-computed highlight, used for the first render. */
-  isToday: boolean;
 }
 
 /**
  * Footer opening hours with a "today" highlight that stays correct on cached
- * pages. The server-provided `isToday` is rendered first (matching the cached
- * HTML), then replaced with the visitor's actual Europe/London day after mount.
+ * pages. The server-provided date is rendered first (matching the cached HTML),
+ * then replaced with the visitor's actual Europe/London date after mount. On a
+ * holiday the highlight moves from the weekly hours to the holiday ones.
  */
 export default function FooterOpeningHours({
+  holidays,
   hours,
+  initialDate,
 }: {
+  holidays: HolidayHours[];
   hours: FooterHoursEntry[];
+  /** Europe/London date on the server, YYYY-MM-DD. */
+  initialDate: string;
 }) {
-  const weekdayIndex = useLondonWeekdayIndex();
-
-  const entries =
-    weekdayIndex === null
-      ? hours
-      : hours.map((entry) => ({
-          ...entry,
-          isToday: entry.dayIndexes.includes(weekdayIndex),
-        }));
+  const today = useLondonDate() ?? initialDate;
+  const weekdayIndex = findHoliday(holidays, today) ? null : getWeekdayIndex(today);
+  const entries = hours.map((entry) => ({
+    ...entry,
+    isToday: weekdayIndex !== null && entry.dayIndexes.includes(weekdayIndex),
+  }));
 
   return (
+    <>
     <ul className="flex flex-col gap-2">
       {entries.map((entry) => (
         <li
@@ -57,5 +61,7 @@ export default function FooterOpeningHours({
         </li>
       ))}
     </ul>
+    <HolidayHoursNote holidays={holidays} today={today} className="mt-4 text-orange-400" />
+    </>
   );
 }

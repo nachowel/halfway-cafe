@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -18,9 +17,13 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { HALFWAY_CAFE_DIRECTIONS_URL, HALFWAY_CAFE_PLACE_URL } from "@/lib/maps";
 import { HALFWAY_CAFE_PHONE_E164 } from "@/lib/contact";
-import { useLondonWeekdayIndex } from "@/lib/use-london-today";
+import { findHoliday, getWeekdayIndex, type HolidayHours } from "@/lib/holiday-hours";
+import { useGoogleReviews } from "@/lib/use-google-reviews";
+import { useLondonDate } from "@/lib/use-london-today";
 import HomeMarquee from "@/components/sections/HomeMarquee";
 import MobileFooter from "@/components/MobileFooter";
+import HolidayHoursNote from "@/components/ui/HolidayHoursNote";
+import ReviewStars from "@/components/ui/ReviewStars";
 import ScrollReveal from "@/components/ui/ScrollReveal";
 import ResponsivePublicImage from "@/components/ui/ResponsivePublicImage";
 import type { ResolvedPublicImage } from "@/types/public-image";
@@ -61,6 +64,7 @@ export type MenuItemRow = {
 export type HomeData = {
   heroImage: ResolvedPublicImage | null;
   openingHours: OpeningHoursRow[];
+  holidays: HolidayHours[];
   dishes: MenuItemRow[];
   categories: CategoryRow[];
 };
@@ -69,17 +73,6 @@ type TodayStatus = {
   isOpen: boolean;
   label: string;
   detail: string;
-};
-
-type GoogleReview = {
-  text: string;
-  author: string;
-};
-
-type GoogleReviewsData = {
-  rating: number | null;
-  reviewCount: number | null;
-  reviews: GoogleReview[];
 };
 
 export type PlatformCard = {
@@ -176,10 +169,17 @@ function formatPrice(value: number | string | null | undefined) {
   }).format(numericValue);
 }
 
-function getTodayStatus(rows: OpeningHoursRow[], currentDay: number): TodayStatus {
+function getTodayStatus(
+  rows: OpeningHoursRow[],
+  holidays: HolidayHours[],
+  date: string,
+): TodayStatus {
+  const currentDay = getWeekdayIndex(date);
+  const holiday = findHoliday(holidays, date);
   const todayName = todayNames[currentDay];
 
   const matchingRow =
+    (holiday && { is_closed: holiday.closed, open_time: holiday.open, close_time: holiday.close }) ??
     rows.find((row) => row.day_name?.toLowerCase() === todayName.toLowerCase()) ??
     rows.find((row) => {
       if (typeof row.day_order !== "number") {
@@ -256,51 +256,20 @@ export default function MobileHome({
   deliveryPlatforms,
   socialLinks,
   logoImage,
-  initialWeekdayIndex,
+  initialDate,
 }: {
   data: HomeData;
   deliveryPlatforms: PlatformCard[];
   socialLinks: SocialLink[];
   logoImage: ResolvedPublicImage;
-  initialWeekdayIndex: number;
+  /** Europe/London date on the server, YYYY-MM-DD. */
+  initialDate: string;
 }) {
   const pathname = usePathname();
   const loading = false;
-  const [googleReviews, setGoogleReviews] = useState<GoogleReviewsData>({
-    rating: null,
-    reviewCount: null,
-    reviews: [],
-  });
-  useEffect(() => {
-    let isMounted = true;
-    async function loadReviews() {
-      const response = await fetch("/api/google-reviews", { cache: "no-store" }).catch(() => null);
-      if (!isMounted || !response?.ok) return;
-      const payload = (await response.json()) as Partial<GoogleReviewsData>;
-      setGoogleReviews({
-        rating: typeof payload.rating === "number" ? payload.rating : null,
-        reviewCount: typeof payload.reviewCount === "number" ? payload.reviewCount : null,
-        reviews: Array.isArray(payload.reviews)
-          ? payload.reviews.filter(
-              (review): review is GoogleReview =>
-                typeof review?.text === "string" && typeof review?.author === "string",
-            ).slice(0, 3)
-          : [],
-      });
-    }
-    void loadReviews();
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  const londonWeekdayIndex = useLondonWeekdayIndex();
-  const todayStatus = getTodayStatus(
-    data.openingHours,
-    londonWeekdayIndex ?? initialWeekdayIndex,
-  );
-  const trustRating = googleReviews.rating ?? 4.9;
+  const googleReviews = useGoogleReviews();
+  const today = useLondonDate() ?? initialDate;
+  const todayStatus = getTodayStatus(data.openingHours, data.holidays, today);
   const trustReviewCount = formatReviewCount(googleReviews.reviewCount);
 
   return (
@@ -455,7 +424,9 @@ export default function MobileHome({
                 <div className="border border-rule bg-bg-soft px-3 py-3 shadow-[0_12px_30px_rgba(27,23,19,0.04)]">
                   <Star className="h-4 w-4 fill-yellow text-yellow" />
                   <p className="mt-2 font-inter text-sm font-semibold text-text">
-                    {trustRating.toFixed(1)} Google Rating
+                    {googleReviews.rating
+                      ? `${googleReviews.rating.toFixed(1)} Google Rating`
+                      : "Reviewed on Google"}
                   </p>
                   <p className="mt-1 font-inter text-[12px] font-normal leading-4 text-text-mid">
                     {trustReviewCount
@@ -482,7 +453,7 @@ export default function MobileHome({
                     Word from the counter
                   </p>
                   <h2 className="mt-1 font-playfair text-[26px] font-black leading-tight text-text">
-                    Customer Reviews
+                    Selected Google reviews
                   </h2>
                 </div>
 
@@ -492,9 +463,10 @@ export default function MobileHome({
                       key={`${review.author}-${review.text}`}
                       className="flex h-[162px] w-[260px] shrink-0 snap-start flex-col border border-rule bg-bg-soft px-4 py-3"
                     >
-                      <p className="mb-[6px] font-inter text-[14px] leading-none tracking-[0.12em] text-yellow">
-                        ★★★★★
-                      </p>
+                      <ReviewStars
+                        rating={review.rating}
+                        className="mb-[6px] font-inter text-[14px] leading-none tracking-[0.12em] text-yellow"
+                      />
                       <p
                         className="font-inter text-sm leading-5 text-text"
                         style={{
@@ -548,6 +520,11 @@ export default function MobileHome({
                   <p className="font-inter text-xs leading-4 text-text-mid">176 Halfway St, Sidcup</p>
                 </div>
               </div>
+              <HolidayHoursNote
+                holidays={data.holidays}
+                today={today}
+                className="mt-3 border-t border-rule pt-3 text-text-mid"
+              />
             </ScrollReveal>
 
             <ScrollReveal as="section" duration={650} className="mt-7">

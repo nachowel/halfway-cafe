@@ -15,6 +15,7 @@ const navItems = [
   { href: "/admin/tv-menu", icon: "📺", label: "TV Menu Manager" },
   { href: "/admin/opening-hours", icon: "🕐", label: "Opening Hours" },
   { href: "/admin/gallery", icon: "🖼️", label: "Gallery" },
+  { href: "/admin/reviews", icon: "⭐", label: "Google Reviews" },
   { href: "/admin/feedback", icon: "💬", label: "Customer Feedback" },
   { href: "/admin/settings", icon: "⚙️", label: "Settings" },
 ];

@@ -40,6 +40,13 @@ export function createPublicServerClient() {
   return createPublicServerClientWithFetch();
 }
 
+/** Cached like the default client, until `revalidateTag(tag)` clears it. */
+export function createTaggedPublicServerClient(tag: string) {
+  return createPublicServerClientWithFetch((input, init) =>
+    fetch(input, { ...init, cache: "force-cache", next: { tags: [tag] } }),
+  );
+}
+
 export function createLivePublicServerClient() {
   return createPublicServerClientWithFetch(createLiveDataFetch(fetch));
 }

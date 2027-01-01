@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import ResponsivePublicImage from "@/components/ui/ResponsivePublicImage";
 import { HALFWAY_CAFE_DIRECTIONS_URL } from "@/lib/maps";
-import { WEEKDAY_NAMES } from "@/lib/london-time";
-import { useLondonWeekdayIndex } from "@/lib/use-london-today";
+import { getHoursOn, type HolidayHours } from "@/lib/holiday-hours";
+import { useLondonDate } from "@/lib/use-london-today";
 import OpenStatus from "@/components/ui/OpenStatus";
 import HomeMarquee from "@/components/sections/HomeMarquee";
 import type { OpeningHours } from "@/types";
@@ -16,12 +16,13 @@ const CAFE_ADDRESS = "176 Halfway Street, Sidcup DA15 8DJ";
 interface HeroSectionProps {
   openingHours: OpeningHours[];
   heroImage?: ResolvedPublicImage | null;
-  initialWeekdayIndex: number;
+  holidays: HolidayHours[];
+  /** Europe/London date on the server, YYYY-MM-DD. */
+  initialDate: string;
 }
 
-function getTodayHours(hours: OpeningHours[], weekdayIndex: number): string {
-  const dayName = WEEKDAY_NAMES[weekdayIndex];
-  const today = hours.find((entry) => entry.day.toLowerCase() === dayName.toLowerCase());
+function getTodayHours(hours: OpeningHours[], holidays: HolidayHours[], date: string): string {
+  const today = getHoursOn(hours, holidays, date);
 
   if (!today) {
     return "Hours available in store";
@@ -34,9 +35,9 @@ function getTodayHours(hours: OpeningHours[], weekdayIndex: number): string {
   return `${today.open} - ${today.close}`;
 }
 
-export default function HeroSection({ openingHours, heroImage, initialWeekdayIndex }: HeroSectionProps) {
-  const londonWeekdayIndex = useLondonWeekdayIndex();
-  const todayHours = getTodayHours(openingHours, londonWeekdayIndex ?? initialWeekdayIndex);
+export default function HeroSection({ openingHours, heroImage, holidays, initialDate }: HeroSectionProps) {
+  const today = useLondonDate() ?? initialDate;
+  const todayHours = getTodayHours(openingHours, holidays, today);
   const [translateY, setTranslateY] = useState(0);
 
   useEffect(() => {
@@ -110,7 +111,7 @@ export default function HeroSection({ openingHours, heroImage, initialWeekdayInd
               </div>
 
               <div className="mt-5 max-w-[540px] border border-rule bg-bg-soft p-4 shadow-[0_18px_50px_rgba(27,23,19,0.08)] sm:p-5">
-                <OpenStatus variant="hero" />
+                <OpenStatus variant="hero" openingHours={openingHours} holidays={holidays} />
 
                 <div className="mt-4 grid gap-4 border-t border-rule pt-4 sm:grid-cols-[0.85fr_1.45fr]">
                   <div>

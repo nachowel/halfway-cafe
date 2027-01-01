@@ -60,3 +60,13 @@ export function getLondonMinutesOfDay(date: Date = new Date()): number {
 
   return hour * 60 + minute;
 }
+
+/** Current Europe/London date, as YYYY-MM-DD. */
+export function getLondonDate(date: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    timeZone: LONDON_TIME_ZONE,
+  }).format(date);
+}

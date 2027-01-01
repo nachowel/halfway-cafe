@@ -8,10 +8,10 @@ import {
   Search,
   SlidersHorizontal,
 } from "lucide-react";
-import MobileBottomNav from "@/components/MobileBottomNav";
-import MobileFooter from "@/components/MobileFooter";
+import HolidayHoursNote from "@/components/ui/HolidayHoursNote";
 import ResponsivePublicImage from "@/components/ui/ResponsivePublicImage";
-import { useLondonWeekdayIndex } from "@/lib/use-london-today";
+import { findHoliday, getWeekdayIndex, type HolidayHours } from "@/lib/holiday-hours";
+import { useLondonDate } from "@/lib/use-london-today";
 import type { ResolvedPublicImage } from "@/types/public-image";
 
 export type CategoryRow = {
@@ -36,8 +36,10 @@ export type OpeningHoursRow = {
 export type MobileMenuData = {
   categories: CategoryRow[];
   openingHours: OpeningHoursRow[];
+  holidays: HolidayHours[];
   itemCounts: Record<string, number>;
-  todayIndex: number;
+  /** Europe/London date on the server, YYYY-MM-DD. */
+  today: string;
 };
 
 const dayNames = [
@@ -97,10 +99,12 @@ export default function MobileMenuPage({ data }: { data: MobileMenuData }) {
   const filteredCategories = data.categories.filter((category) =>
     (category.name ?? "").toLowerCase().includes(normalizedSearch)
   );
-  const todayIndex = useLondonWeekdayIndex() ?? data.todayIndex;
+  const today = useLondonDate() ?? data.today;
+  const todayIndex = getWeekdayIndex(today);
+  const holidayToday = findHoliday(data.holidays, today);
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#1A1A1A] md:hidden">
+    <div className="bg-[#FAF8F5] text-[#1A1A1A] md:hidden">
       <header className="sticky top-0 z-50 flex h-14 items-center justify-between border-b border-[#E8E2D9] bg-[#FAF8F5] px-4">
         <Link href="/" className="flex w-9 items-center justify-start no-underline">
           <span className="font-inter text-xl leading-none text-gray-500">←</span>
@@ -129,7 +133,7 @@ export default function MobileMenuPage({ data }: { data: MobileMenuData }) {
         <div className="w-9" />
       </header>
 
-      <main className="overflow-x-hidden pb-[calc(58px+env(safe-area-inset-bottom,0px)+16px)]">
+      <main className="overflow-x-hidden">
         <div className="mx-4 mb-4 mt-3 flex items-center gap-3 rounded-full border border-[#ECE8E2] bg-[#F7F5F2] px-4 py-2.5">
           <Search className="h-4 w-4 shrink-0 text-gray-400" />
           <input
@@ -225,9 +229,17 @@ export default function MobileMenuPage({ data }: { data: MobileMenuData }) {
                 const rowDayIndex = getDayIndex(row);
                 const dayLabel =
                   row.day_name ?? (rowDayIndex >= 0 ? dayNames[rowDayIndex] : "Day");
-                const hoursLabel = row.is_closed
+                const hours =
+                  holidayToday && rowDayIndex === todayIndex
+                    ? {
+                        is_closed: holidayToday.closed,
+                        open_time: holidayToday.open,
+                        close_time: holidayToday.close,
+                      }
+                    : row;
+                const hoursLabel = hours.is_closed
                   ? "Closed"
-                  : `${formatTime(row.open_time)} - ${formatTime(row.close_time)}`;
+                  : `${formatTime(hours.open_time)} - ${formatTime(hours.close_time)}`;
 
                 return (
                   <div
@@ -264,11 +276,14 @@ export default function MobileMenuPage({ data }: { data: MobileMenuData }) {
               })
             )}
           </div>
+          <HolidayHoursNote
+            holidays={data.holidays}
+            today={today}
+            className="mt-3 border-t border-[#E8E2D9] pt-3 text-[#6B6B6B]"
+          />
         </section>
       </main>
 
-      <MobileFooter />
-      <MobileBottomNav />
     </div>
   );
 }

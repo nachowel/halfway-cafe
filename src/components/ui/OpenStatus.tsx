@@ -3,31 +3,33 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { isOpenNow } from "@/data/opening-hours";
-import type { OpenStatus as OpenStatusType } from "@/types";
+import type { HolidayHours } from "@/lib/holiday-hours";
+import { getOpenStatus } from "@/lib/open-status";
+import type { OpeningHours, OpenStatus as OpenStatusType } from "@/types";
 
 interface OpenStatusProps {
+  openingHours: OpeningHours[];
+  holidays: HolidayHours[];
   variant?: "default" | "hero";
   className?: string;
 }
 
 export default function OpenStatus({
+  openingHours,
+  holidays,
   variant = "default",
   className = "",
 }: OpenStatusProps) {
   const [status, setStatus] = useState<OpenStatusType | null>(null);
 
   useEffect(() => {
-    // Initial check
-    setStatus(isOpenNow());
+    const check = () => setStatus(getOpenStatus(openingHours, holidays));
 
-    // Re-check every minute
-    const interval = setInterval(() => {
-      setStatus(isOpenNow());
-    }, 60_000);
+    check();
+    const interval = setInterval(check, 60_000);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [openingHours, holidays]);
 
   // Avoid hydration mismatch — render nothing on server
   if (!status) return null;

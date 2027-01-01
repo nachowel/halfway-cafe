@@ -13,7 +13,10 @@ import {
   buildOpeningHoursSpecification,
   normalizeOpeningHours,
 } from "@/lib/opening-hours-format";
-import { getOpeningHours } from "@/lib/queries";
+import HolidayHoursNote from "@/components/ui/HolidayHoursNote";
+import { buildHolidaySpecification } from "@/lib/holiday-hours";
+import { getLondonDate } from "@/lib/london-time";
+import { getHolidayHours, getOpeningHours } from "@/lib/queries";
 import { resolveRequiredPublicImage } from "@/lib/public-images.server";
 import type { OpeningHours } from "@/types";
 
@@ -123,7 +126,9 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const dbHours = await getOpeningHours();
+  const [dbHours, holidays] = await Promise.all([getOpeningHours(), getHolidayHours()]);
+  const today = getLondonDate();
+  const holidaySpecification = buildHolidaySpecification(holidays, today);
   const openingHours =
     dbHours.length > 0 ? dbHours.map(toOpeningHours) : fallbackHours;
   const normalizedOpeningHours = normalizeOpeningHours(openingHours);
@@ -161,9 +166,15 @@ export default async function RootLayout({
     ],
     servesCuisine: ["Breakfast", "British", "Cafe"],
     priceRange: "£",
-    openingHoursSpecification: buildOpeningHoursSpecification(
-      normalizedOpeningHours,
-    ),
+    // Google reads dated hours here; schema.org defines the second property as
+    // the one that overrides the weekly hours.
+    openingHoursSpecification: [
+      ...buildOpeningHoursSpecification(normalizedOpeningHours),
+      ...holidaySpecification,
+    ],
+    ...(holidaySpecification.length > 0
+      ? { specialOpeningHoursSpecification: holidaySpecification }
+      : {}),
   };
 
   return (
@@ -217,7 +228,14 @@ export default async function RootLayout({
       </head>
       <body className="overflow-x-hidden">
         <AppChrome
-          desktopFooter={<Footer openingHours={normalizedOpeningHours} />}
+          desktopFooter={<Footer openingHours={normalizedOpeningHours} holidays={holidays} />}
+          mobileHolidayNote={
+            <HolidayHoursNote
+              holidays={holidays}
+              today={today}
+              className="bg-[#FFF0E8] px-4 py-4 text-ink"
+            />
+          }
           logoImage={logoImage}
         >
           {children}

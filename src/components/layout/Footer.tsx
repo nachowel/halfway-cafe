@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { Facebook, Instagram } from "lucide-react";
-import FooterOpeningHours, {
-  type FooterHoursEntry,
-} from "@/components/layout/FooterOpeningHours";
+import FooterOpeningHours from "@/components/layout/FooterOpeningHours";
 import { HALFWAY_CAFE_PHONE_DISPLAY } from "@/lib/contact";
-import { getLondonWeekdayIndex } from "@/lib/london-time";
+import type { HolidayHours } from "@/lib/holiday-hours";
+import { getLondonDate } from "@/lib/london-time";
 import {
   buildFooterHours,
   type NormalizedOpeningDay,
@@ -17,6 +16,7 @@ import { createPublicServerClient } from "@/lib/supabase-public";
 
 interface FooterProps {
   openingHours: NormalizedOpeningDay[];
+  holidays: HolidayHours[];
 }
 
 const menuLinks = [
@@ -52,15 +52,6 @@ const exploreSidcupLinks = [
   { href: "/breakfast-da15", label: "Breakfast in DA15" },
 ];
 
-function mapHoursToFooterEntries(rows: NormalizedOpeningDay[]): FooterHoursEntry[] {
-  const todayIndex = getLondonWeekdayIndex();
-
-  return buildFooterHours(rows).map((entry) => ({
-    ...entry,
-    isToday: entry.dayIndexes.includes(todayIndex),
-  }));
-}
-
 function SocialIconLink({
   href,
   label,
@@ -89,8 +80,8 @@ function getSocialHref(settings: Record<string, string>, key: string) {
   return value && /^https?:\/\//i.test(value) ? value : "#";
 }
 
-export default async function Footer({ openingHours }: FooterProps) {
-  const hours = mapHoursToFooterEntries(openingHours);
+export default async function Footer({ openingHours, holidays }: FooterProps) {
+  const hours = buildFooterHours(openingHours);
   const supabase = createPublicServerClient();
   let socialSettings: Record<string, string> = {
     social_instagram: "https://instagram.com/halfwaycafesidcup",
@@ -235,7 +226,7 @@ export default async function Footer({ openingHours }: FooterProps) {
               Opening Hours
             </h3>
             <div className="mb-4 mt-1 h-px w-8 bg-accent" />
-            <FooterOpeningHours hours={hours} />
+            <FooterOpeningHours holidays={holidays} hours={hours} initialDate={getLondonDate()} />
           </div>
         </div>
 

@@ -4,6 +4,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import HolidayHoursEditor from "@/components/admin/HolidayHoursEditor";
 import { createClientComponentClient } from "@/lib/supabase";
 
 interface HourRow {
@@ -195,6 +196,8 @@ export default function OpeningHoursPage() {
           </button>
         </div>
       )}
+
+      <HolidayHoursEditor />
     </div>
   );
 }

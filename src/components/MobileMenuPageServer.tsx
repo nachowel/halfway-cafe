@@ -3,14 +3,14 @@ import MobileMenuPage, {
   type MobileMenuData,
   type OpeningHoursRow,
 } from "./MobileMenuPage";
-import { getCategories, getMenuItems, getOpeningHours } from "@/lib/queries";
-import { getLondonWeekdayIndex } from "@/lib/london-time";
+import { getCategories, getHolidayHours, getMenuItems, getOpeningHours } from "@/lib/queries";
+import { getLondonDate } from "@/lib/london-time";
 import { resolvePublicImage } from "@/lib/public-images.server";
 import { withoutImageSource } from "@/lib/public-image-data";
 
 export default async function MobileMenuPageServer() {
-  const [categories, items, openingHours] = await Promise.all([
-    getCategories(), getMenuItems(), getOpeningHours(),
+  const [categories, items, openingHours, holidays] = await Promise.all([
+    getCategories(), getMenuItems(), getOpeningHours(), getHolidayHours(),
   ]);
   const itemCounts = items.reduce<Record<string, number>>((counts, item) => {
     const slug = typeof item.category === "string" ? item.category.trim() : "";
@@ -25,8 +25,9 @@ export default async function MobileMenuPageServer() {
       };
     }),
     openingHours: openingHours as OpeningHoursRow[],
+    holidays,
     itemCounts,
-    todayIndex: getLondonWeekdayIndex(),
+    today: getLondonDate(),
   };
   return <MobileMenuPage data={data} />;
 }
