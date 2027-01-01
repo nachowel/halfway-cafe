@@ -1,5 +1,7 @@
 import "server-only";
 
+import { unstable_cache } from "next/cache";
+
 import { getQrMenuData } from "../qr-menu.server";
 import { createLivePublicServerClient } from "../supabase-public";
 import { getTvCanvaImages } from "./tv-canva";
@@ -28,6 +30,9 @@ import {
   type TvPromotionSettings,
 } from "./tv-promotions";
 import type { TvState } from "./tv-sync";
+
+/** Clearing this tag sends the current menu and settings to the TVs. */
+export const TV_STATE_TAG = "tv-state";
 
 async function loadTvSettings(): Promise<
   TvPromotionSettings & { configs: TvConfigs; savedAt: number }
@@ -103,12 +108,28 @@ export async function getTvAdminState() {
   }
 }
 
+/**
+ * The menu all TVs show. It is read from the database once and kept until an
+ * admin sends the menu or saves the TV settings, so polling never reaches the
+ * database. Throws, so a failure is never kept.
+ */
+const readPushedTvState = unstable_cache(
+  async () => {
+    const state = await getTvAdminState();
+    if (!state) throw new Error("TV state unavailable.");
+    return state;
+  },
+  // Per deployment, as new code may expect another shape.
+  ["tv-state", process.env.VERCEL_GIT_COMMIT_SHA?.trim() ?? ""],
+  { revalidate: false, tags: [TV_STATE_TAG] },
+);
+
 function only<T>(record: Record<string, T>, keys: string[]): Record<string, T> {
   return Object.fromEntries(keys.flatMap((key) => (record[key] ? [[key, record[key]]] : [])));
 }
 
 export async function getTvState(screen: TvScreenId): Promise<TvState | null> {
-  const state = await getTvAdminState();
+  const state = await readPushedTvState().catch(() => null);
   if (!state) return null;
 
   const config = state.configs[screen];

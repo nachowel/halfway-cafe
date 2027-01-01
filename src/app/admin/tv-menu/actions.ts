@@ -2,8 +2,9 @@
 
 import { randomUUID } from "node:crypto";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 
+import { hasHalfwayAdminClaim } from "@/lib/admin-auth-core";
 import { createServerComponentClient } from "@/lib/supabase-server";
 import {
   checkTvUpload,
@@ -15,6 +16,7 @@ import {
 } from "@/lib/tv/tv-media-core";
 import { getCloudinaryKeys } from "@/lib/tv/tv-photos.server";
 import { saveTvSettingsCore, type TvSaveResult } from "@/lib/tv/tv-save-core";
+import { TV_STATE_TAG, getTvAdminState } from "@/lib/tv/tv-state.server";
 
 async function getUser() {
   const supabase = await createServerComponentClient();
@@ -61,6 +63,24 @@ export async function saveTvSettings(input: unknown): Promise<TvSaveResult> {
 
   // Drops the browser's cached copy of the editor, so returning to it cannot
   // reopen, and then save, the previous settings.
-  if (result.ok) revalidatePath("/admin/tv-menu");
+  if (result.ok) {
+    revalidatePath("/admin/tv-menu");
+    revalidateTag(TV_STATE_TAG);
+  }
   return result;
+}
+
+/** Sends the current products and prices to the TVs, which never check by themselves. */
+export async function pushMenuToTvs(): Promise<{ ok: true } | { ok: false; error: string }> {
+  const user = await getUser();
+  if (!user) return { ok: false, error: "Your session has expired. Please sign in again." };
+  if (!hasHalfwayAdminClaim(user)) {
+    return { ok: false, error: "You do not have permission to change the TVs." };
+  }
+  // Keep the menu on the TVs when the new one cannot be read.
+  if (!(await getTvAdminState())) {
+    return { ok: false, error: "The menu could not be read. The TVs have not changed." };
+  }
+  revalidateTag(TV_STATE_TAG);
+  return { ok: true };
 }

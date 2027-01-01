@@ -11,6 +11,7 @@ import {
   type AdminMenuImagePreview,
 } from "@/lib/admin-menu-image-core";
 import { createClientComponentClient } from "@/lib/supabase";
+import PushToTvsButton from "@/components/admin/tv/PushToTvsButton";
 
 interface DbMenuItem {
   id: string;
@@ -222,12 +223,15 @@ export default function AdminMenuPage() {
                 : `${items.length} items found`}
           </p>
         </div>
-        <Link
-          href="/admin/menu/new"
-          className="inline-flex min-h-11 items-center justify-center rounded-xl bg-accent px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white no-underline transition-colors hover:bg-accent-dark md:min-h-0"
-        >
-          + Add New Item
-        </Link>
+        <div className="flex flex-wrap items-start gap-3">
+          <PushToTvsButton />
+          <Link
+            href="/admin/menu/new"
+            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-accent px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white no-underline transition-colors hover:bg-accent-dark"
+          >
+            + Add New Item
+          </Link>
+        </div>
       </div>
 
       {/* Filters */}

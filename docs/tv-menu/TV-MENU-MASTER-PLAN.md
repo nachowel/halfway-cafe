@@ -193,6 +193,8 @@ Başlangıç dağılımı:
 | **Sorgulama (öneri)** | Veritabanı değişikliği gerektirmez. Ayar ve fiyatı birlikte günceller. İnternet dönünce kendiliğinden düzelir |
 | Supabase Realtime | Daha hızlıdır, ancak üretimde yayın ayarı değişikliği ve ayrı bağlantı yönetimi ister |
 
+**Ocak 2027 değişikliği:** bu istekler artık veritabanına gitmez. Sunucu son gönderilen menüyü saklar. Fiyat ve ürün değişiklikleri TV'ye ancak Menu Items sayfasındaki **Send menu to TVs** düğmesine basılınca ya da TV ayarları kaydedilince gider. Yeni sürüm yayınlanınca menü bir kez yeniden okunur.
+
 12 saat açık bir TV günde yaklaşık 2.160 istek yapar. Yanıt öncekiyle aynıysa ekran yeniden çizilmez ve slayt sayaçları sıfırlanmaz.
 
 ### 5.4 Sabit panolar
